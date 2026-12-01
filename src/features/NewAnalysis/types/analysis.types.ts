@@ -7,6 +7,7 @@ export type AnalysisType =
 export interface AnalysisFormData {
   propertyName: string;
   propertyAddress: string;
+  stateCounty: string;
   tradeRadiusMiles: number;
   targetCategory: string;
   squareFootage: number;

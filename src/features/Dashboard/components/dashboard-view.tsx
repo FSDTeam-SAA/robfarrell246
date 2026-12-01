@@ -11,7 +11,15 @@ import { DemographicsChart } from "./demographics-chart";
 import { PropertyMap } from "./property-map";
 
 export function DashboardView() {
-  const { metrics, handleCreateAnalysis } = useDashboard();
+  const {
+    metrics,
+    properties,
+    tenantMatches,
+    activities,
+    isLoading,
+    errorMessage,
+    handleCreateAnalysis,
+  } = useDashboard();
 
   return (
     <div className="space-y-6">
@@ -34,13 +42,13 @@ export function DashboardView() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column (approx 7.5/12 cols) */}
         <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-6">
-          <PropertyReportStatus />
-          <TopTenantCards />
+          <PropertyReportStatus properties={properties} isLoading={isLoading} errorMessage={errorMessage} />
+          <TopTenantCards matches={tenantMatches} isLoading={isLoading} />
         </div>
 
         {/* Right Column (approx 4.5/12 cols) */}
         <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-6">
-          <RecentActivity />
+          <RecentActivity activities={activities} isLoading={isLoading} />
           <DemographicsChart />
         </div>
       </div>

@@ -1,12 +1,17 @@
 "use client";
 
 import React from "react";
+import { useSession } from "next-auth/react";
+import { firstName } from "@/lib/utils";
+import { useGreeting } from "@/hooks/use-greeting";
 
 interface CreditHeaderProps {
   onTopUpClick: () => void;
 }
 
 export function CreditHeader({ onTopUpClick }: CreditHeaderProps) {
+  const { data: session } = useSession();
+  const greet = useGreeting();
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div className="flex flex-col justify-start items-start gap-1">
@@ -14,7 +19,7 @@ export function CreditHeader({ onTopUpClick }: CreditHeaderProps) {
           AI Credits & Wallet
         </h1>
         <p className="text-text-secondary text-base font-normal font-['Montserrat']">
-          Good afternoon, Alex. Here’s what’s happening across your retail portfolio.
+          {greet}, {firstName(session?.user?.name)}. Here’s what’s happening across your retail portfolio.
         </p>
       </div>
 

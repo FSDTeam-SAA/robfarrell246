@@ -17,6 +17,9 @@ export function SettingsView() {
     sessions,
     notifications,
     setNotifications,
+    isSavingProfile,
+    isUploadingLogo,
+    isSavingPassword,
     handleLogoUpload,
     handleSaveProfile,
     handleSaveSecurity,
@@ -72,6 +75,8 @@ export function SettingsView() {
           setProfile={setProfile}
           onLogoUpload={handleLogoUpload}
           onSubmit={handleSaveProfile}
+          isSaving={isSavingProfile}
+          isUploadingLogo={isUploadingLogo}
         />
       )}
 
@@ -83,6 +88,7 @@ export function SettingsView() {
           sessions={sessions}
           onRevokeSession={handleRevokeSession}
           onSubmit={handleSaveSecurity}
+          isSaving={isSavingPassword}
         />
       )}
 

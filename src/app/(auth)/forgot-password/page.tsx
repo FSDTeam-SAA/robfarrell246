@@ -1,8 +1,6 @@
 import React from "react";
-import { ResetPasswordView } from "@/features/Auth";
-
-
+import { ForgotPasswordView } from "@/features/Auth";
 
 export default function ForgotPasswordPage() {
-  return <ResetPasswordView />;
+  return <ForgotPasswordView />;
 }

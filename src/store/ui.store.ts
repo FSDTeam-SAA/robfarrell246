@@ -1,8 +1,8 @@
 import { create } from "zustand";
 
-export type RoleType = "admin" | "manager" | "viewer";
 export type TimeRangeType = "24h" | "7d" | "30d" | "90d";
 
+/** Purely client-side UI state. Server data lives in TanStack Query. */
 interface UIState {
   isSidebarCollapsed: boolean;
   toggleSidebar: () => void;
@@ -11,13 +11,8 @@ interface UIState {
   setMobileSidebarOpen: (open: boolean) => void;
   selectedTimeRange: TimeRangeType;
   setTimeRange: (range: TimeRangeType) => void;
-  activeRole: RoleType;
-  setActiveRole: (role: RoleType) => void;
-  creditBalance: number;
+  /** Reference value used only to draw the sidebar credit progress bar. */
   maxCredits: number;
-  addCredits: (amount: number) => void;
-  unreadNotificationsCount: number;
-  clearNotifications: () => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -28,11 +23,5 @@ export const useUIStore = create<UIState>((set) => ({
   setMobileSidebarOpen: (open) => set({ isMobileSidebarOpen: open }),
   selectedTimeRange: "30d",
   setTimeRange: (range) => set({ selectedTimeRange: range }),
-  activeRole: "admin",
-  setActiveRole: (role) => set({ activeRole: role }),
-  creditBalance: 28,
   maxCredits: 100,
-  addCredits: (amount: number) => set((state) => ({ creditBalance: state.creditBalance + amount })),
-  unreadNotificationsCount: 3,
-  clearNotifications: () => set({ unreadNotificationsCount: 0 }),
 }));

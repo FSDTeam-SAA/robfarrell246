@@ -3,17 +3,20 @@
 import { ChevronDown, Plus, Search } from "lucide-react";
 import Link from "next/link";
 
-import {
-  MARKET_FILTERS,
-  PROPERTY_TYPE_FILTERS,
-  STATUS_FILTERS,
-} from "../api/project.api";
+import { STATUS_FILTERS } from "../api/project.api";
 import { useProjects } from "../hooks/use-projects";
 import { ProjectCard } from "./project-card";
 
 export function ProjectView() {
   const {
     projects,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    deleteProject,
+    marketOptions,
+    propertyTypeOptions,
     searchQuery,
     setSearchQuery,
     status,
@@ -52,28 +55,39 @@ export function ProjectView() {
 
           <div className="flex flex-wrap items-center gap-4">
             <FilterSelect label="Status" value={status} options={STATUS_FILTERS} onChange={setStatus} />
-            <FilterSelect label="Market" value={market} options={MARKET_FILTERS} onChange={setMarket} />
+            <FilterSelect label="Market" value={market} options={marketOptions} onChange={setMarket} />
             <FilterSelect
               label="Property type"
               value={propertyType}
-              options={PROPERTY_TYPE_FILTERS}
+              options={propertyTypeOptions}
               onChange={setPropertyType}
             />
           </div>
         </div>
       </div>
 
-      {projects.length > 0 ? (
+      {isLoading ? (
+        <p className="rounded-[4px] border border-[#E2E8F0] bg-white py-16 text-center text-[14px] text-[#475569]">
+          Loading your projects...
+        </p>
+      ) : isError ? (
+        <p className="rounded-[4px] border border-[#E2E8F0] bg-white py-16 text-center text-[14px] text-[#475569]">
+          {error?.message || "Failed to load projects."}{" "}
+          <button type="button" onClick={() => refetch()} className="text-text-brand underline cursor-pointer">
+            Retry
+          </button>
+        </p>
+      ) : projects.length > 0 ? (
         <div className="rounded-[4px] border border-[#E2E8F0] bg-white/60 p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} />
+              <ProjectCard key={project.id} project={project} onDelete={deleteProject} />
             ))}
           </div>
         </div>
       ) : (
         <p className="rounded-[4px] border border-[#E2E8F0] bg-white py-16 text-center text-[14px] text-[#475569]">
-          No projects match your filters.
+          No projects yet. Create your first analysis to get started.
         </p>
       )}
     </div>

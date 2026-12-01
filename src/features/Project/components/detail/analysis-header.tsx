@@ -1,13 +1,20 @@
 import { ChevronRight, FileDown, MapPin, Repeat, Share2 } from "lucide-react";
+import Link from "next/link";
 
 import { projectInfo } from "@/features/Project/api/analysis-report.data";
 import { StatusBadge } from "./analysis-ui";
 
-const AnalysisHeader = ({ info = projectInfo }: { info?: typeof projectInfo }) => (
+interface AnalysisHeaderProps {
+  info?: typeof projectInfo;
+  onRerun?: () => void;
+  isRerunning?: boolean;
+}
+
+const AnalysisHeader = ({ info = projectInfo, onRerun, isRerunning = false }: AnalysisHeaderProps) => (
   <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center gap-1 text-[12px]">
-        <span className="font-medium text-[#475569]">{info.breadcrumbParent}</span>
+        <Link href="/Project" className="font-medium text-[#475569] hover:text-[#2563EB]">{info.breadcrumbParent}</Link>
         <ChevronRight className="h-4 w-4 text-[#475569]" aria-hidden="true" />
         <span className="truncate font-bold text-[#2563EB]">{info.name}</span>
       </div>
@@ -41,13 +48,17 @@ const AnalysisHeader = ({ info = projectInfo }: { info?: typeof projectInfo }) =
         <Share2 className="h-4 w-4" aria-hidden="true" />
         Share Brief
       </button>
-      <button
-        type="button"
-        className="inline-flex h-[42px] items-center justify-center gap-2 rounded-[2px] bg-[#2563EB] px-6 text-[13px] font-medium text-[#F8FAFC] transition hover:bg-[#1D4ED8]"
-      >
-        <Repeat className="h-4 w-4" aria-hidden="true" />
-        Re-run Analysis
-      </button>
+      {onRerun && (
+        <button
+          type="button"
+          onClick={onRerun}
+          disabled={isRerunning}
+          className="inline-flex h-[42px] items-center justify-center gap-2 rounded-[2px] bg-[#2563EB] px-6 text-[13px] font-medium text-[#F8FAFC] transition hover:bg-[#1D4ED8] disabled:opacity-60 cursor-pointer"
+        >
+          <Repeat className="h-4 w-4" aria-hidden="true" />
+          {isRerunning ? "Starting..." : "Re-run Analysis"}
+        </button>
+      )}
     </div>
   </div>
 );

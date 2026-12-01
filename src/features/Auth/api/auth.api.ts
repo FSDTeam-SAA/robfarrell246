@@ -1,9 +1,11 @@
+import { api } from "@/lib/api-client";
 import {
-  RegisterFormData,
-  RegisterResponse,
+  ChangePasswordPayload,
   LoginFormData,
-  VerifyEmailData,
-  ResetPasswordData,
+  RegisterFormData,
+  RegisterPayload,
+  RegisteredUser,
+  ROLE_TO_BACKEND,
 } from "../types/auth.types";
 
 export const DEFAULT_REGISTER_DATA: RegisterFormData = {
@@ -16,91 +18,51 @@ export const DEFAULT_REGISTER_DATA: RegisterFormData = {
 };
 
 export const DEFAULT_LOGIN_DATA: LoginFormData = {
-  email: "sarah.jenkins@cbre-demo.com",
+  email: "",
   password: "",
   rememberMe: false,
 };
 
-export async function loginUser(
-  data: LoginFormData
-): Promise<{ success: boolean; message: string }> {
-  await new Promise((resolve) => setTimeout(resolve, 800));
-
-  if (!data.email || !data.email.includes("@")) {
-    throw new Error("Please enter a valid email address.");
-  }
-
-  if (!data.password || data.password.length < 6) {
-    throw new Error("Password must be at least 6 characters.");
-  }
-
+export function toRegisterPayload(data: RegisterFormData): RegisterPayload {
   return {
-    success: true,
-    message: "Signed in successfully! Welcome back.",
+    name: data.fullName.trim(),
+    email: data.workEmail.trim().toLowerCase(),
+    companyName: data.company.trim(),
+    role: ROLE_TO_BACKEND[data.role],
+    password: data.password,
   };
 }
 
-export async function registerUser(
-  data: RegisterFormData
-): Promise<RegisterResponse> {
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-
-  if (!data.workEmail || !data.password || !data.fullName) {
-    throw new Error("Please complete all required fields.");
-  }
-
-  return {
-    success: true,
-    message: "Account created successfully! Welcome to Vision Before Lease.",
-    user: {
-      email: data.workEmail,
-      fullName: data.fullName,
-      role: data.role,
-    },
-  };
+/** POST /auth/register */
+export function registerUser(payload: RegisterPayload) {
+  return api.post<RegisteredUser>("/auth/register", payload, { auth: false });
 }
 
-export async function verifyEmailCode(
-  email: string,
-  code: string
-): Promise<{ success: boolean; message: string }> {
-  await new Promise((resolve) => setTimeout(resolve, 800));
-
-  if (code.length !== 6) {
-    throw new Error("Please enter all 6 digits of the verification code.");
-  }
-
-  return {
-    success: true,
-    message: `Email verified successfully for ${email}!`,
-  };
+/** POST /auth/forget-password – emails a 6 digit OTP */
+export function requestPasswordReset(email: string) {
+  return api.post<null>("/auth/forget-password", { email }, { auth: false });
 }
 
-export async function resendVerificationCode(
-  email: string
-): Promise<{ success: boolean; message: string }> {
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  return {
-    success: true,
-    message: `A new 6-digit verification code has been dispatched to ${email}.`,
-  };
+/** POST /auth/verify-code */
+export function verifyEmailCode(email: string, otp: string) {
+  return api.post<null>("/auth/verify-code", { email, otp }, { auth: false });
 }
 
-export async function resetPassword(
-  data: ResetPasswordData
-): Promise<{ success: boolean; message: string }> {
-  await new Promise((resolve) => setTimeout(resolve, 800));
+/** POST /auth/reset-password (requires a verified OTP) */
+export function resetPassword(email: string, newPassword: string) {
+  return api.post<null>(
+    "/auth/reset-password",
+    { email, newPassword },
+    { auth: false },
+  );
+}
 
-  if (!data.password || data.password.length < 6) {
-    throw new Error("Password must be at least 6 characters.");
-  }
+/** POST /auth/change-password */
+export function changePassword(payload: ChangePasswordPayload) {
+  return api.post<null>("/auth/change-password", payload);
+}
 
-  if (data.password !== data.confirmPassword) {
-    throw new Error("Passwords do not match.");
-  }
-
-  return {
-    success: true,
-    message: "Your password has been changed and is ready to go.",
-  };
+/** POST /auth/logout – invalidates the stored refresh token */
+export function logoutRequest() {
+  return api.post<null>("/auth/logout");
 }

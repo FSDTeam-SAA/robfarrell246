@@ -2,35 +2,19 @@
 
 import React from "react";
 
-interface ActivityItem {
+export interface ActivityItem {
   id: string;
   title: string;
   description: string;
   timestamp: string;
 }
 
-const activities: ActivityItem[] = [
-  {
-    id: "1",
-    title: "Dossier Export Generated for 123 Market St",
-    description: "Fast Casual Restaurant & Concept Deck Ready",
-    timestamp: "2 hours ago",
-  },
-  {
-    id: "2",
-    title: "AI Spatial Match Completed for 456 Oak Ave",
-    description: "Boutique Fitness matched with 84 Fit Score",
-    timestamp: "Yesterday",
-  },
-  {
-    id: "3",
-    title: "Credit Allocation Added",
-    description: "Monthly quota refreshed to 100 Credits",
-    timestamp: "3 days ago",
-  },
-];
+interface RecentActivityProps {
+  activities: ActivityItem[];
+  isLoading?: boolean;
+}
 
-export function RecentActivity() {
+export function RecentActivity({ activities, isLoading = false }: RecentActivityProps) {
   return (
     <div className="w-full bg-white/90 rounded-lg border border-slate-200/90 shadow-xs backdrop-blur-sm overflow-hidden flex flex-col">
       {/* Header */}
@@ -42,6 +26,11 @@ export function RecentActivity() {
 
       {/* List */}
       <div className="p-5 flex flex-col gap-3.5">
+        {activities.length === 0 && (
+          <p className="py-6 text-center text-sm font-medium text-slate-500 font-['Montserrat']">
+            {isLoading ? "Loading activity..." : "No recent activity yet."}
+          </p>
+        )}
         {activities.map((item) => (
           <div
             key={item.id}

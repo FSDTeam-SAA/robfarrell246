@@ -11,8 +11,15 @@ function HelpSupportContent() {
     selectedTicketId,
     setSelectedTicketId,
     activeTicket,
+    isTicketLoading,
+    ticketError,
     ticketSummaries,
-    handleUpdateTicket,
+    isTicketsLoading,
+    ticketsError,
+    refetchTickets,
+    isCreatingTicket,
+    isReplying,
+    handleReply,
     isNewTicketOpen,
     setIsNewTicketOpen,
     newSubject,
@@ -26,12 +33,33 @@ function HelpSupportContent() {
     handleCreateTicket,
   } = useSupport();
 
-  if (selectedTicketId && activeTicket) {
+  if (selectedTicketId) {
+    if (!activeTicket) {
+      return (
+        <div className="p-8 text-center text-slate-500 font-['Montserrat']">
+          {isTicketLoading ? (
+            "Loading ticket..."
+          ) : (
+            <>
+              {ticketError || "Ticket not found."}{" "}
+              <button
+                type="button"
+                onClick={() => setSelectedTicketId(null)}
+                className="text-[#2563eb] underline cursor-pointer"
+              >
+                Back to tickets
+              </button>
+            </>
+          )}
+        </div>
+      );
+    }
     return (
       <TicketDetail
         ticket={activeTicket}
         onBack={() => setSelectedTicketId(null)}
-        onUpdateTicket={handleUpdateTicket}
+        onReply={handleReply}
+        isReplying={isReplying}
       />
     );
   }
@@ -42,6 +70,9 @@ function HelpSupportContent() {
         tickets={ticketSummaries}
         onSelectTicket={(id) => setSelectedTicketId(id)}
         onOpenNewTicketModal={() => setIsNewTicketOpen(true)}
+        isLoading={isTicketsLoading}
+        errorMessage={ticketsError}
+        onRetry={() => refetchTickets()}
       />
 
       <NewTicketModal
@@ -56,6 +87,7 @@ function HelpSupportContent() {
         description={newDescription}
         setDescription={setNewDescription}
         onSubmit={handleCreateTicket}
+        isSubmitting={isCreatingTicket}
       />
     </>
   );

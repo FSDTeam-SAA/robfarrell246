@@ -9,6 +9,8 @@ interface ProfileTabProps {
   setProfile: React.Dispatch<React.SetStateAction<ProfileFormData>>;
   onLogoUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onSubmit: (e: React.FormEvent) => void;
+  isSaving?: boolean;
+  isUploadingLogo?: boolean;
 }
 
 export function ProfileTab({
@@ -16,6 +18,8 @@ export function ProfileTab({
   setProfile,
   onLogoUpload,
   onSubmit,
+  isSaving = false,
+  isUploadingLogo = false,
 }: ProfileTabProps) {
   return (
     <div className="w-full bg-white rounded-lg border border-neutral-200 shadow-xs overflow-hidden">
@@ -53,6 +57,8 @@ export function ProfileTab({
               <input
                 type="email"
                 value={profile.workEmail}
+                readOnly
+                title="Email cannot be changed"
                 onChange={(e) =>
                   setProfile((prev) => ({ ...prev, workEmail: e.target.value }))
                 }
@@ -130,10 +136,11 @@ export function ProfileTab({
 
             <label className="shrink-0 px-4 py-2 bg-blue-600/15 hover:bg-blue-600/25 text-[#2563eb] border border-blue-200 rounded-sm inline-flex items-center gap-2 text-xs font-medium font-['Montserrat'] transition cursor-pointer shadow-2xs">
               <Upload className="size-3.5" />
-              <span>Upload Logo</span>
+              <span>{isUploadingLogo ? "Uploading..." : "Upload Logo"}</span>
               <input
                 type="file"
                 accept="image/*"
+                disabled={isUploadingLogo}
                 onChange={onLogoUpload}
                 className="hidden"
               />
@@ -144,10 +151,11 @@ export function ProfileTab({
         <div className="flex justify-end pt-4">
           <button
             type="submit"
-            className="px-8 py-3.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-sm text-base font-medium font-['Montserrat'] transition shadow-xs cursor-pointer flex items-center gap-2"
+            disabled={isSaving}
+            className="px-8 py-3.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-sm text-base font-medium font-['Montserrat'] transition shadow-xs cursor-pointer flex items-center gap-2 disabled:opacity-60"
           >
             <CheckCircle2 className="size-4" />
-            <span>Save Profile Changes</span>
+            <span>{isSaving ? "Saving..." : "Save Profile Changes"}</span>
           </button>
         </div>
       </form>

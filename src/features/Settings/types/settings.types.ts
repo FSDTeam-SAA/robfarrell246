@@ -29,3 +29,9 @@ export interface ActiveSession {
   timeAgo: string;
   isCurrent: boolean;
 }
+
+export interface UpdateProfilePayload {
+  name?: string;
+  companyName?: string;
+  phone?: string;
+}

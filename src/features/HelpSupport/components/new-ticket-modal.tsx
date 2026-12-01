@@ -2,6 +2,8 @@
 
 import React from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { TOPIC_OPTIONS } from "../api/support.api";
+import type { BackendTicketTopic } from "../types/support.types";
 
 interface NewTicketModalProps {
   isOpen: boolean;
@@ -10,11 +12,12 @@ interface NewTicketModalProps {
   setSubject: (val: string) => void;
   project: string;
   setProject: (val: string) => void;
-  topic: string;
-  setTopic: (val: string) => void;
+  topic: BackendTicketTopic;
+  setTopic: (val: BackendTicketTopic) => void;
   description: string;
   setDescription: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
+  isSubmitting?: boolean;
 }
 
 export function NewTicketModal({
@@ -29,6 +32,7 @@ export function NewTicketModal({
   description,
   setDescription,
   onSubmit,
+  isSubmitting = false,
 }: NewTicketModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -74,14 +78,14 @@ export function NewTicketModal({
               </label>
               <select
                 value={topic}
-                onChange={(e) => setTopic(e.target.value)}
+                onChange={(e) => setTopic(e.target.value as BackendTicketTopic)}
                 className="w-full p-3 bg-white rounded-sm border border-slate-300 text-sm font-medium font-['Montserrat'] focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
               >
-                <option value="Report / Export">Report / Export</option>
-                <option value="Competition Mapping">Competition Mapping</option>
-                <option value="Fit Score Calculation">Fit Score Calculation</option>
-                <option value="Account & Billing">Account & Billing</option>
-                <option value="Other">Other Inquiry</option>
+                {TOPIC_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -109,9 +113,10 @@ export function NewTicketModal({
             </button>
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-sm bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold font-['Montserrat'] transition shadow-xs cursor-pointer"
+              disabled={isSubmitting}
+              className="px-6 py-2.5 rounded-sm bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold font-['Montserrat'] transition shadow-xs cursor-pointer disabled:opacity-60"
             >
-              Submit Ticket
+              {isSubmitting ? "Submitting..." : "Submit Ticket"}
             </button>
           </div>
         </form>

@@ -1,7 +1,10 @@
 "use client";
 
 import { Bell, ChevronDown, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { useNotifications } from "@/features/Notifications/hooks/use-notifications";
+import type { NotificationFilter } from "@/features/Notifications/types/notification.types";
+import { formatRelativeTime } from "@/lib/utils";
 
 import {
   Dialog,
@@ -11,48 +14,23 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-type Notification = {
-  id: number;
-  title: string;
-  description: string;
-  read: boolean;
-};
-
-const initialNotifications: Notification[] = [
-  {
-    id: 1,
-    title: "Property Analysis Ready",
-    description: "123 Market Suite 104 analysis is complete with Top 3 tenant concepts and Fit Scores.",
-    read: false,
-  },
-  {
-    id: 2,
-    title: "AI Concept Renderings Generated",
-    description: "3 photorealistic conceptual visualizations are ready for 123 Market Street.",
-    read: false,
-  },
-  {
-    id: 3,
-    title: "Monthly Credits Grant",
-    description: "100 Credits have been credited to your Broker Pro account balance.",
-    read: false,
-  },
-];
-
 const NotificationModal = () => {
-  const [notifications, setNotifications] = useState(initialNotifications);
-  const [tab, setTab] = useState<"all" | "unread">("all");
-  const unreadCount = notifications.filter((notification) => !notification.read).length;
-  const visibleNotifications = useMemo(
-    () => notifications.filter((notification) => tab === "all" || !notification.read),
-    [notifications, tab]
-  );
+  const [tab, setTab] = useState<NotificationFilter>("all");
+  const [open, setOpen] = useState(false);
+  const { query, markRead, markAllRead, remove } = useNotifications(tab);
+  // Keep the bell badge accurate even while the dialog is closed.
+  const { query: allQuery } = useNotifications("all", !open);
 
-  const markAllRead = () => setNotifications((items) => items.map((item) => ({ ...item, read: true })));
-  const removeNotification = (id: number) => setNotifications((items) => items.filter((item) => item.id !== id));
+  const notifications = query.data?.notifications ?? [];
+  const unreadCount =
+    query.data?.unreadCount ?? allQuery.data?.unreadCount ?? 0;
+  const visibleNotifications = notifications;
+
+  const markAll = () => markAllRead.mutate();
+  const removeNotification = (id: string) => remove.mutate(id);
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <button
           type="button"
@@ -81,7 +59,8 @@ const NotificationModal = () => {
 
         <button
           type="button"
-          onClick={markAllRead}
+          onClick={markAll}
+          disabled={unreadCount === 0 || markAllRead.isPending}
           className="absolute right-10 top-5 text-[12px] font-medium text-[#285DE7] transition hover:text-[#0B47D4] cursor-pointer"
         >
           Mark All Read
@@ -110,18 +89,38 @@ const NotificationModal = () => {
         </div>
 
         <div className="mt-3 max-h-[165px] space-y-2 overflow-y-auto pr-3 [scrollbar-color:#252C39_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#252C39] [&::-webkit-scrollbar]:w-2">
-          {visibleNotifications.length ? (
+          {query.isLoading ? (
+            <p className="py-7 text-center text-sm text-[#71819A]">Loading notifications...</p>
+          ) : query.isError ? (
+            <p className="py-7 text-center text-sm text-[#EF3036]">
+              {(query.error as Error).message || "Failed to load notifications."}{" "}
+              <button type="button" onClick={() => query.refetch()} className="underline cursor-pointer">
+                Retry
+              </button>
+            </p>
+          ) : visibleNotifications.length ? (
             visibleNotifications.map((notification) => (
               <article
-                key={notification.id}
-                className="relative rounded-md border-l-2 border-[#2D62EC] bg-[#F7F9FD] px-3 py-2 pr-8"
+                key={notification._id}
+                onClick={() => {
+                  if (!notification.isRead) markRead.mutate(notification._id);
+                }}
+                className={`relative cursor-pointer rounded-md border-l-2 px-3 py-2 pr-8 ${
+                  notification.isRead
+                    ? "border-[#D5DCE8] bg-white opacity-70"
+                    : "border-[#2D62EC] bg-[#F7F9FD]"
+                }`}
               >
                 <h3 className="text-[14px] font-medium leading-4 text-[#1C273B]">{notification.title}</h3>
-                <p className="mt-1 text-[10px] leading-[13px] text-[#71819A]">{notification.description}</p>
+                <p className="mt-1 text-[10px] leading-[13px] text-[#71819A]">{notification.message}</p>
+                <p className="mt-1 text-[9px] leading-3 text-[#9AA7BB]">{formatRelativeTime(notification.createdAt)}</p>
                 <button
                   type="button"
                   aria-label={`Delete ${notification.title}`}
-                  onClick={() => removeNotification(notification.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeNotification(notification._id);
+                  }}
                   className="absolute right-2 top-2 text-[#EF3036] transition hover:text-[#C51B22] cursor-pointer"
                 >
                   <Trash2 className="h-4 w-4" strokeWidth={1.7} />

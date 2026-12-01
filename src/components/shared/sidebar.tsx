@@ -15,7 +15,8 @@ import {
   ExternalLink,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
+import { useLogout } from "@/features/Auth/hooks/use-logout";
+import { useCreditBalance } from "@/hooks/use-profile";
 import LogoutModal from "@/components/modals/logout-modal";
 import { useUIStore } from "@/store/ui.store";
 
@@ -35,12 +36,9 @@ interface NavSection {
 export function Sidebar() {
   const pathname = usePathname();
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
-  const {
-    isMobileSidebarOpen,
-    setMobileSidebarOpen,
-    creditBalance = 28,
-    maxCredits = 100,
-  } = useUIStore();
+  const { isMobileSidebarOpen, setMobileSidebarOpen, maxCredits } = useUIStore();
+  const { creditBalance } = useCreditBalance();
+  const { logout } = useLogout();
 
   const navigationSections: NavSection[] = [
     {
@@ -86,12 +84,8 @@ export function Sidebar() {
   };
 
   const handleLogout = async () => {
-    try {
-      toast.success("Logout successful!");
-      setLogoutModalOpen(false);
-    } catch {
-      toast.error("Logout failed. Please try again.");
-    }
+    setLogoutModalOpen(false);
+    await logout();
   };
 
   const sidebarContent = (
@@ -236,7 +230,7 @@ export function Sidebar() {
             <div
               className="h-full bg-[#F28B19] rounded-full transition-all duration-500"
               style={{
-                width: `${Math.min(100, Math.max(0, (creditBalance / maxCredits) * 100))}%`,
+                width: `${Math.min(100, Math.max(0, (creditBalance / Math.max(maxCredits, creditBalance, 1)) * 100))}%`,
               }}
             />
           </div>

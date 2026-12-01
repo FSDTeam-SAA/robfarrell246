@@ -3,6 +3,7 @@
 import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { LedgerEntry } from "../types/credit.types";
+import { formatDateTime } from "@/lib/utils";
 
 interface CreditConsumptionTableProps {
   currentRows: LedgerEntry[];
@@ -10,6 +11,9 @@ interface CreditConsumptionTableProps {
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
+  isLoading?: boolean;
+  errorMessage?: string | null;
+  onRetry?: () => void;
 }
 
 export function CreditConsumptionTable({
@@ -18,6 +22,9 @@ export function CreditConsumptionTable({
   currentPage,
   totalPages,
   onPageChange,
+  isLoading = false,
+  errorMessage = null,
+  onRetry,
 }: CreditConsumptionTableProps) {
   return (
     <div className="w-full bg-white rounded-xl border border-neutral-200 shadow-xs overflow-hidden">
@@ -52,6 +59,26 @@ export function CreditConsumptionTable({
           </thead>
 
           <tbody className="divide-y divide-neutral-200">
+            {(isLoading || errorMessage || currentRows.length === 0) && (
+              <tr>
+                <td colSpan={5} className="px-4 py-12 text-center text-sm font-medium font-['Montserrat'] text-slate-500">
+                  {isLoading ? (
+                    "Loading credit ledger..."
+                  ) : errorMessage ? (
+                    <span>
+                      {errorMessage}{" "}
+                      {onRetry && (
+                        <button type="button" onClick={onRetry} className="text-text-brand underline cursor-pointer">
+                          Retry
+                        </button>
+                      )}
+                    </span>
+                  ) : (
+                    "No credit activity yet. Run an analysis to see your ledger."
+                  )}
+                </td>
+              </tr>
+            )}
             {currentRows.map((row) => {
               const isPositive = row.delta.startsWith("+");
               return (
@@ -62,7 +89,7 @@ export function CreditConsumptionTable({
                   {/* Date */}
                   <td className="w-60 min-w-[240px] px-4 py-3.5">
                     <div className="text-text-primary text-sm font-medium font-['Montserrat'] truncate">
-                      {row.date}
+                      {formatDateTime(row.date)}
                     </div>
                   </td>
 
@@ -117,7 +144,7 @@ export function CreditConsumptionTable({
       {/* Footer with Pagination matching Figma HTML */}
       <div className="px-6 py-4 bg-white border-t border-neutral-200 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="text-text-secondary text-sm font-medium font-['Montserrat']">
-          {totalRows} requests · Page {currentPage} of {totalPages}
+          {totalRows} entries · Page {currentPage} of {totalPages}
         </div>
 
         <div className="flex items-center gap-2.5">

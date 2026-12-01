@@ -16,7 +16,7 @@ export function ConceptOpportunities({ concepts, activeRank, onSelect }: Concept
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-[14px] font-semibold text-text-primary">
           <Sparkles className="h-5 w-5" aria-hidden="true" />
-          AI Evaluated Tenant Opportunities (3 Concepts Ranked)
+          AI Evaluated Tenant Opportunities ({concepts.length} Concepts Ranked)
         </h3>
         <p className="text-[12px] font-medium text-text-brand">Active: Concept #{activeRank}</p>
       </div>

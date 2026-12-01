@@ -8,7 +8,7 @@ import { TARGET_CATEGORIES } from "../api/analysis.api";
 interface AnalysisFormProps {
   form: AnalysisFormData;
   setForm: React.Dispatch<React.SetStateAction<AnalysisFormData>>;
-  estimatedCredits: number;
+  creditBalance: number;
   isSubmitting: boolean;
   onSubmit: (e: React.FormEvent) => void;
 }
@@ -16,7 +16,7 @@ interface AnalysisFormProps {
 export function AnalysisForm({
   form,
   setForm,
-  estimatedCredits,
+  creditBalance,
   isSubmitting,
   onSubmit,
 }: AnalysisFormProps) {
@@ -63,6 +63,22 @@ export function AnalysisForm({
               />
             </div>
           </div>
+        </div>
+
+        {/* Optional State / County */}
+        <div className="flex flex-col gap-2">
+          <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider font-['Montserrat']">
+            State / County (optional)
+          </label>
+          <input
+            type="text"
+            value={form.stateCounty}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, stateCounty: e.target.value }))
+            }
+            placeholder="e.g. Texas / Travis County"
+            className="p-3.5 bg-white rounded-sm border border-[#94a3b8]/60 text-sm font-medium font-['Montserrat'] outline-none focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb]"
+          />
         </div>
 
         {/* Row 2: Target Category and Size */}
@@ -138,7 +154,7 @@ export function AnalysisForm({
                   Foot Traffic & Demographics Gravity Model
                 </p>
                 <p className="text-xs text-slate-500 font-['Montserrat'] mt-0.5">
-                  Spatial cell mobility analysis and pedestrian density (+4 credits)
+                  Spatial cell mobility analysis and pedestrian density 
                 </p>
               </div>
               <input
@@ -160,7 +176,7 @@ export function AnalysisForm({
                   Photorealistic Concept Visualization
                 </p>
                 <p className="text-xs text-slate-500 font-['Montserrat'] mt-0.5">
-                  AI architectural facade & retail pitch rendering (+4 credits)
+                  AI architectural facade & retail pitch rendering 
                 </p>
               </div>
               <input
@@ -181,9 +197,9 @@ export function AnalysisForm({
         {/* Action Button & Cost Summary */}
         <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-xs font-semibold text-slate-600 font-['Montserrat']">
-            Estimated Cost:{" "}
+            Billed by AI usage (1 credit / 1,000 tokens) · Balance:{" "}
             <span className="text-[#2563eb] font-bold">
-              {estimatedCredits} AI Credits
+              {creditBalance} AI Credits
             </span>
           </div>
 

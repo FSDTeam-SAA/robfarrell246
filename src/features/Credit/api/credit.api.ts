@@ -1,185 +1,73 @@
-import { LedgerEntry, CreditPackage } from "../types/credit.types";
+import { api, apiRequest } from "@/lib/api-client";
+import {
+  CheckoutSession,
+  CreditPackage,
+  CreditPlanDto,
+  CreditUsageDto,
+  CreditUsageResponse,
+  LedgerEntry,
+} from "../types/credit.types";
 
-export const INITIAL_LEDGER_DATA: LedgerEntry[] = [
-  {
-    id: "tx-1",
-    date: "2026-09-05T06:42:10.658Z",
-    activity: "Full Feasibility Analysis Run",
-    project: "South Congress Retail Gallery",
-    delta: "-8 Credits",
-    remainingBalance: 472,
-  },
-  {
-    id: "tx-2",
-    date: "2026-09-05T06:42:10.658Z",
-    activity: "Full Feasibility Analysis Run",
-    project: "South Congress Retail Gallery",
-    delta: "-8 Credits",
-    remainingBalance: 472,
-  },
-  {
-    id: "tx-3",
-    date: "2026-09-05T06:42:10.658Z",
-    activity: "Full Feasibility Analysis Run",
-    project: "South Congress Retail Gallery",
-    delta: "-8 Credits",
-    remainingBalance: 472,
-  },
-  {
-    id: "tx-4",
-    date: "2026-09-05T05:46:55.802Z",
-    activity: "Purchased Credit Booster (+50 credits)",
-    project: "—",
-    delta: "+50 Credits",
-    remainingBalance: 528,
-  },
-  {
-    id: "tx-5",
-    date: "2026-09-05T05:46:55.802Z",
-    activity: "Purchased Credit Booster (+50 credits)",
-    project: "—",
-    delta: "+50 Credits",
-    remainingBalance: 528,
-  },
-  {
-    id: "tx-6",
-    date: "2026-09-05T05:46:55.802Z",
-    activity: "Purchased Credit Booster (+50 credits)",
-    project: "—",
-    delta: "+50 Credits",
-    remainingBalance: 528,
-  },
-  {
-    id: "tx-7",
-    date: "2026-09-05T05:45:54.597Z",
-    activity: "Tenant Feasibility Analysis for 1601 S Congress Ave, Austin, TX 78704",
-    project: "—",
-    delta: "-8 Credits",
-    remainingBalance: 478,
-  },
-  {
-    id: "tx-8",
-    date: "2026-09-05T05:45:54.597Z",
-    activity: "Tenant Feasibility Analysis for 1601 S Congress Ave, Austin, TX 78704",
-    project: "—",
-    delta: "-8 Credits",
-    remainingBalance: 478,
-  },
-  {
-    id: "tx-9",
-    date: "2026-09-05T05:45:54.597Z",
-    activity: "Tenant Feasibility Analysis for 1601 S Congress Ave, Austin, TX 78704",
-    project: "—",
-    delta: "-8 Credits",
-    remainingBalance: 478,
-  },
-  {
-    id: "tx-10",
-    date: "2026-09-05T05:43:31.870Z",
-    activity: "Full Feasibility Analysis Run",
-    project: "South Congress Retail Gallery",
-    delta: "-8 Credits",
-    remainingBalance: 486,
-  },
-  {
-    id: "tx-11",
-    date: "2026-09-05T05:43:31.870Z",
-    activity: "Full Feasibility Analysis Run",
-    project: "South Congress Retail Gallery",
-    delta: "-8 Credits",
-    remainingBalance: 486,
-  },
-  {
-    id: "tx-12",
-    date: "2026-09-05T05:43:31.870Z",
-    activity: "Full Feasibility Analysis Run",
-    project: "South Congress Retail Gallery",
-    delta: "-8 Credits",
-    remainingBalance: 486,
-  },
-  {
-    id: "tx-13",
-    date: "2026-09-04T10:30:16.383Z",
-    activity: "Tenant Feasibility Analysis for 1601 S Congress Ave, Austin, TX 78704",
-    project: "—",
-    delta: "-8 Credits",
-    remainingBalance: 486,
-  },
-  {
-    id: "tx-14",
-    date: "2026-09-04T10:30:16.383Z",
-    activity: "Tenant Feasibility Analysis for 1601 S Congress Ave, Austin, TX 78704",
-    project: "—",
-    delta: "-8 Credits",
-    remainingBalance: 486,
-  },
-  {
-    id: "tx-15",
-    date: "2026-09-04T09:15:22.104Z",
-    activity: "Full Feasibility Analysis Run",
-    project: "Domain Northside Suite 210",
-    delta: "-8 Credits",
-    remainingBalance: 494,
-  },
-  {
-    id: "tx-16",
-    date: "2026-09-04T08:50:11.450Z",
-    activity: "Purchased Credit Booster (+100 credits)",
-    project: "—",
-    delta: "+100 Credits",
-    remainingBalance: 502,
-  },
-  {
-    id: "tx-17",
-    date: "2026-09-03T16:22:45.912Z",
-    activity: "Trade Area Demographics Extraction",
-    project: "Austin East Riverside",
-    delta: "-4 Credits",
-    remainingBalance: 402,
-  },
-  {
-    id: "tx-18",
-    date: "2026-09-03T14:10:05.120Z",
-    activity: "Site Feasibility & Foot Traffic Analysis",
-    project: "Mueller Regional Center",
-    delta: "-8 Credits",
-    remainingBalance: 406,
-  },
-];
+const MODULE_LABELS: Record<string, string> = {
+  market: "Market & Demographics Analysis",
+  fit_score: "Tenant Fit Score",
+  concepts: "Tenant Concept Generation",
+  cost: "Build-out Cost Estimate",
+  space_plan: "Space Plan",
+  report: "Report Narrative",
+  property_match: "Property Match",
+  visualize: "AI Concept Renderings",
+  analysis_run: "Full Feasibility Analysis Run",
+};
 
-export const CREDIT_PACKAGES: CreditPackage[] = [
-  {
-    id: "pack-20",
-    badge: "Standard",
-    credits: 20,
-    price: 20,
-    priceDisplay: "$ 20 USD",
-  },
-  {
-    id: "pack-50",
-    badge: "10% Savings",
-    credits: 50,
-    price: 45,
-    priceDisplay: "$ 45 USD",
-  },
-  {
-    id: "pack-150",
-    badge: "20% Savings ( Best Value )",
-    credits: 150,
-    price: 120,
-    priceDisplay: "$ 120 USD",
-  },
-  {
-    id: "pack-500",
-    badge: "30 % Enterprise pack",
-    credits: 500,
-    price: 350,
-    priceDisplay: "$ 350 USD",
-    isEnterprise: true,
-  },
-];
+export function moduleLabel(module: string) {
+  return (
+    MODULE_LABELS[module] ??
+    module.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+  );
+}
 
-export async function fetchLedgerHistory(): Promise<LedgerEntry[]> {
-  // Simulate API fetch delay if needed
-  return [...INITIAL_LEDGER_DATA];
+export function usageToLedgerEntry(row: CreditUsageDto): LedgerEntry {
+  return {
+    id: row._id,
+    date: row.createdAt,
+    activity: moduleLabel(row.module),
+    project: "—",
+    delta: `-${row.creditsDeducted} Credits`,
+    remainingBalance: row.balanceAfter,
+  };
+}
+
+export function planToPackage(plan: CreditPlanDto, all: CreditPlanDto[]): CreditPackage {
+  const savings =
+    plan.actualPrice > plan.discountedPrice && plan.actualPrice > 0
+      ? Math.round((1 - plan.discountedPrice / plan.actualPrice) * 100)
+      : 0;
+  const maxVolume = Math.max(...all.map((p) => p.creditVolume));
+  return {
+    id: plan._id,
+    badge: plan.promoLabel || (savings ? `${savings}% Savings` : plan.title || "Standard"),
+    credits: plan.creditVolume,
+    price: plan.discountedPrice,
+    priceDisplay: `$ ${plan.discountedPrice} USD`,
+    isEnterprise: !!plan.isFeatured || (all.length > 1 && plan.creditVolume === maxVolume),
+  };
+}
+
+/** GET /credit-plan (public) */
+export function fetchCreditPlans() {
+  return api.get<CreditPlanDto[]>("/credit-plan", { auth: false });
+}
+
+/** GET /credit-usage/me – own credit burn ledger */
+export async function fetchCreditUsage(page: number, limit: number) {
+  const { data } = await apiRequest<CreditUsageResponse>("/credit-usage/me", {
+    query: { page, limit },
+  });
+  return data;
+}
+
+/** POST /credit-plan/buy/:planId – returns a Stripe Checkout URL */
+export function createCheckout(planId: string) {
+  return api.post<CheckoutSession>(`/credit-plan/buy/${planId}`);
 }

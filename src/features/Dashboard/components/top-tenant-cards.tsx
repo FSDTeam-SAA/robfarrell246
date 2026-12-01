@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 
-interface TenantMatch {
+export interface TenantMatch {
   id: string;
   rank: string;
   title: string;
@@ -12,37 +13,12 @@ interface TenantMatch {
   imageUrl: string;
 }
 
-const tenantMatches: TenantMatch[] = [
-  {
-    id: "1",
-    rank: "Rank #1 Match",
-    title: "Fast Casual Mediterranean Restaurant",
-    address: "123 Street, Suite 104, Austin, TX 78701",
-    capex: "$150k - $235k",
-    fitScore: 91,
-    imageUrl: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600&h=380&fit=crop",
-  },
-  {
-    id: "2",
-    rank: "Rank #1 Match",
-    title: "Boutique Fitness",
-    address: "456 Oak Avenue, Dallas, TX 75201",
-    capex: "$105k - $155k",
-    fitScore: 84,
-    imageUrl: "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=600&h=380&fit=crop",
-  },
-  {
-    id: "3",
-    rank: "Rank #1 Match",
-    title: "Medical / Wellness",
-    address: "789 Main Street, Houston, TX 77002",
-    capex: "$140k - $220k",
-    fitScore: 76,
-    imageUrl: "https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=600&h=380&fit=crop",
-  },
-];
+interface TopTenantCardsProps {
+  matches: TenantMatch[];
+  isLoading?: boolean;
+}
 
-export function TopTenantCards() {
+export function TopTenantCards({ matches, isLoading = false }: TopTenantCardsProps) {
   return (
     <div className="w-full flex flex-col gap-4">
       {/* Section Header */}
@@ -50,18 +26,26 @@ export function TopTenantCards() {
         <h3 className="text-xl font-semibold font-['Montserrat'] text-slate-900">
           Top Tenant Properties
         </h3>
-        <a
-          href="#all-reports"
+        <Link
+          href="/Project"
           className="text-xs font-medium font-['Montserrat'] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1"
         >
           <span>All Reports</span>
           <span>→</span>
-        </a>
+        </Link>
       </div>
+
+      {matches.length === 0 && (
+        <p className="rounded-xl border border-slate-200 bg-white py-10 text-center text-sm font-medium text-slate-500 font-['Montserrat']">
+          {isLoading
+            ? "Loading top tenant matches..."
+            : "Top tenant concepts appear here once an analysis completes."}
+        </p>
+      )}
 
       {/* 3 Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {tenantMatches.map((item) => (
+        {matches.map((item) => (
           <div
             key={item.id}
             className="group relative bg-white rounded-xl border border-slate-200 shadow-xs hover:shadow-md transition overflow-hidden flex flex-col justify-between"

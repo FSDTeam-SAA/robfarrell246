@@ -1,4 +1,7 @@
+import { api } from "@/lib/api-client";
+import type { UserProfile } from "@/types/user.types";
 import {
+  UpdateProfilePayload,
   ProfileFormData,
   SecurityFormData,
   NotificationFormData,
@@ -6,10 +9,10 @@ import {
 } from "../types/settings.types";
 
 export const DEFAULT_PROFILE: ProfileFormData = {
-  fullName: "Alex Morgan",
-  workEmail: "alex@firm.com",
-  company: "Austin Retail Commercial Partners",
-  phone: "(512) 849-2201",
+  fullName: "",
+  workEmail: "",
+  company: "",
+  phone: "",
   logoPreview: null,
 };
 
@@ -44,3 +47,27 @@ export const INITIAL_SESSIONS: ActiveSession[] = [
     isCurrent: false,
   },
 ];
+
+export function profileToForm(user: UserProfile): ProfileFormData {
+  return {
+    fullName: user.name ?? "",
+    workEmail: user.email ?? "",
+    company: user.companyName ?? "",
+    phone: user.phone ?? "",
+    logoPreview: user.profileImage || null,
+  };
+}
+
+/** PUT /user/me */
+export function updateProfile(payload: UpdateProfilePayload) {
+  return api.put<UserProfile>("/user/me", payload);
+}
+
+/** POST (first upload) or PUT (replace) /user/upload-avatar – multipart `profileImage` */
+export function uploadAvatar(file: File, hasExisting: boolean) {
+  const body = new FormData();
+  body.append("profileImage", file);
+  return hasExisting
+    ? api.put<UserProfile>("/user/upload-avatar", body)
+    : api.post<UserProfile>("/user/upload-avatar", body);
+}
