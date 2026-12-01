@@ -1,97 +1,110 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { TicketData, TicketSummary } from "../types/support.types";
-import { DEFAULT_TICKETS_DATABASE } from "../api/support.api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import {
+  createTicket,
+  fetchMyTickets,
+  fetchTicket,
+  replyToTicket,
+  toTicketData,
+  toTicketSummary,
+} from "../api/support.api";
+import { BackendTicketTopic } from "../types/support.types";
+import { queryKeys } from "@/lib/query-keys";
 
 export function useSupport() {
   const searchParams = useSearchParams();
   const queryTicketId = searchParams.get("id");
+  const queryClient = useQueryClient();
 
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(
     queryTicketId || null
-  );
-
-  const [ticketsData, setTicketsData] = useState<Record<string, TicketData>>(
-    DEFAULT_TICKETS_DATABASE
   );
 
   // New ticket modal state
   const [isNewTicketOpen, setIsNewTicketOpen] = useState(false);
   const [newSubject, setNewSubject] = useState("");
   const [newProject, setNewProject] = useState("");
-  const [newTopic, setNewTopic] = useState("Report / Export");
+  const [newTopic, setNewTopic] = useState<BackendTicketTopic>("REPORT_EXPORT");
   const [newDescription, setNewDescription] = useState("");
 
-  const handleUpdateTicket = (updatedTicket: TicketData) => {
-    setTicketsData((prev) => ({
-      ...prev,
-      [updatedTicket.id]: updatedTicket,
-    }));
-  };
+  const ticketsQuery = useQuery({
+    queryKey: queryKeys.tickets,
+    queryFn: fetchMyTickets,
+  });
+
+  const ticketQuery = useQuery({
+    queryKey: queryKeys.ticket(selectedTicketId ?? ""),
+    queryFn: () => fetchTicket(selectedTicketId as string),
+    enabled: !!selectedTicketId,
+  });
+
+  const ticketSummaries = useMemo(
+    () => (ticketsQuery.data ?? []).map(toTicketSummary),
+    [ticketsQuery.data]
+  );
+
+  const activeTicket = useMemo(
+    () => (ticketQuery.data ? toTicketData(ticketQuery.data) : null),
+    [ticketQuery.data]
+  );
+
+  const createMutation = useMutation({
+    mutationFn: createTicket,
+    onSuccess: (ticket) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.tickets });
+      toast.success(`Ticket ${ticket.ticketNumber} created successfully!`);
+      setIsNewTicketOpen(false);
+      setNewSubject("");
+      setNewProject("");
+      setNewDescription("");
+      setSelectedTicketId(ticket._id);
+    },
+    onError: (error: Error) => toast.error(error.message || "Failed to create ticket."),
+  });
+
+  const replyMutation = useMutation({
+    mutationFn: ({ id, message }: { id: string; message: string }) =>
+      replyToTicket(id, message),
+    onSuccess: (_data, { id }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.ticket(id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tickets });
+      toast.success("Reply submitted successfully!");
+    },
+    onError: (error: Error) => toast.error(error.message || "Failed to send reply."),
+  });
 
   const handleCreateTicket = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSubject.trim()) return;
-
-    const newId = `#SUP-${1025 + Object.keys(ticketsData).length}`;
-    const created: TicketData = {
-      id: newId,
-      subject: newSubject,
-      project: newProject || "General Project",
+    const projectNote = newProject.trim() ? `Project: ${newProject.trim()}\n\n` : "";
+    createMutation.mutate({
       topic: newTopic,
-      priority: "Normal Priority",
-      status: "In Review",
-      submittedBy: "Alex Morgan",
-      submittedEmail: "alex@firm.com",
-      createdOn: "Just now",
-      assignedAgent: "Alexander Sterling",
-      messages: [
-        {
-          id: `msg-${Date.now()}`,
-          author: "Alex Morgan",
-          role: "Broker / Landlord",
-          roleType: "user",
-          timestamp: "Just now",
-          avatarText: "AM",
-          avatarBg: "bg-slate-900 text-white",
-          content: newDescription || newSubject,
-        },
-      ],
-    };
-
-    setTicketsData((prev) => ({
-      [newId]: created,
-      ...prev,
-    }));
-
-    toast.success(`Ticket ${newId} created successfully!`);
-    setIsNewTicketOpen(false);
-    setNewSubject("");
-    setNewProject("");
-    setNewDescription("");
-    setSelectedTicketId(newId);
+      customTopic: newTopic === "OTHERS" ? "Other Inquiry" : undefined,
+      subject: newSubject.trim(),
+      description: `${projectNote}${newDescription.trim() || newSubject.trim()}`,
+      priority: "NORMAL",
+    });
   };
 
-  const ticketSummaries: TicketSummary[] = Object.values(ticketsData).map((t) => ({
-    id: t.id,
-    subject: t.subject,
-    project: t.project,
-    topic: t.topic,
-    status: t.status,
-    lastUpdated: t.messages[t.messages.length - 1]?.timestamp || t.createdOn,
-  }));
-
-  const activeTicket = selectedTicketId ? ticketsData[selectedTicketId] : null;
+  const handleReply = (message: string) => {
+    if (!selectedTicketId) return;
+    return replyMutation.mutateAsync({ id: selectedTicketId, message });
+  };
 
   return {
     selectedTicketId,
     setSelectedTicketId,
     activeTicket,
+    isTicketLoading: ticketQuery.isLoading,
+    ticketError: ticketQuery.isError ? (ticketQuery.error as Error).message : null,
     ticketSummaries,
-    handleUpdateTicket,
+    isTicketsLoading: ticketsQuery.isLoading,
+    ticketsError: ticketsQuery.isError ? (ticketsQuery.error as Error).message : null,
+    refetchTickets: ticketsQuery.refetch,
     isNewTicketOpen,
     setIsNewTicketOpen,
     newSubject,
@@ -102,6 +115,9 @@ export function useSupport() {
     setNewTopic,
     newDescription,
     setNewDescription,
+    isCreatingTicket: createMutation.isPending,
+    isReplying: replyMutation.isPending,
+    handleReply,
     handleCreateTicket,
   };
 }

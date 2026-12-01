@@ -1,4 +1,6 @@
-import { ArrowRight, MapPin, MoreVertical } from "lucide-react";
+"use client";
+
+import { ArrowRight, MapPin, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -6,9 +8,10 @@ import { ProjectItem } from "../types/project.types";
 
 interface ProjectCardProps {
   project: ProjectItem;
+  onDelete?: (id: string) => void;
 }
 
-export function ProjectCard({ project }: ProjectCardProps) {
+export function ProjectCard({ project, onDelete }: ProjectCardProps) {
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-[8px] border border-[#CBD5E1] bg-bg-canvas">
       <div className="relative h-[220px] w-full sm:h-[240px] xl:h-[280px]">
@@ -19,7 +22,15 @@ export function ProjectCard({ project }: ProjectCardProps) {
           sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
           className="object-cover"
         />
-        <span className="absolute right-4 top-4 rounded-[6px] bg-bg-success-subtle px-2 py-1 text-[14px] font-medium text-status-success">
+        <span
+          className={`absolute right-4 top-4 rounded-[6px] px-2 py-1 text-[14px] font-medium ${
+            project.status === "Completed"
+              ? "bg-bg-success-subtle text-status-success"
+              : project.status === "In Progress"
+                ? "bg-bg-warning-subtle text-status-warning"
+                : "bg-slate-100 text-slate-600"
+          }`}
+        >
           {project.status}
         </span>
       </div>
@@ -33,13 +44,20 @@ export function ProjectCard({ project }: ProjectCardProps) {
               <span className="truncate">{project.address}</span>
             </p>
           </div>
-          <button
-            type="button"
-            aria-label={`More actions for ${project.name}`}
-            className="shrink-0 rounded p-1 text-[#475569] transition hover:bg-slate-100"
-          >
-            <MoreVertical className="h-6 w-6" />
-          </button>
+          {onDelete && (
+            <button
+              type="button"
+              aria-label={`Delete ${project.name}`}
+              onClick={() => {
+                if (window.confirm(`Delete "${project.name}"? This cannot be undone.`)) {
+                  onDelete(project.id);
+                }
+              }}
+              className="shrink-0 rounded p-1 text-[#475569] transition hover:bg-red-50 hover:text-red-600 cursor-pointer"
+            >
+              <Trash2 className="h-5 w-5" />
+            </button>
+          )}
         </div>
 
         <div className="my-1 h-px w-full bg-[#CBD5E1]" />

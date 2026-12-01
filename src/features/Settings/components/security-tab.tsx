@@ -10,6 +10,7 @@ interface SecurityTabProps {
   sessions: ActiveSession[];
   onRevokeSession: (sessionId: string) => void;
   onSubmit: (e: React.FormEvent) => void;
+  isSaving?: boolean;
 }
 
 export function SecurityTab({
@@ -18,6 +19,7 @@ export function SecurityTab({
   sessions,
   onRevokeSession,
   onSubmit,
+  isSaving = false,
 }: SecurityTabProps) {
   return (
     <div className="w-full bg-white rounded-lg border border-neutral-200 shadow-xs overflow-hidden">
@@ -150,9 +152,10 @@ export function SecurityTab({
         <div className="flex justify-end pt-2">
           <button
             type="submit"
-            className="px-8 py-3.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-sm text-base font-medium font-['Montserrat'] transition shadow-xs cursor-pointer"
+            disabled={isSaving}
+            className="px-8 py-3.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-sm text-base font-medium font-['Montserrat'] transition shadow-xs cursor-pointer disabled:opacity-60"
           >
-            Update Security Settings
+            {isSaving ? "Updating..." : "Update Security Settings"}
           </button>
         </div>
       </form>

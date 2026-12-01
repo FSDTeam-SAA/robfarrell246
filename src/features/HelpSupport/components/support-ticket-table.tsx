@@ -1,29 +1,31 @@
 "use client";
 
 import React, { useState } from "react";
+import type { TicketSummary } from "../types/support.types";
 import { Plus, ChevronLeft, ChevronRight, HelpCircle, FileQuestion, PhoneCall } from "lucide-react";
-
-export interface TicketSummary {
-  id: string;
-  subject: string;
-  project: string;
-  topic: string;
-  status: "In Review" | "Resolved";
-  lastUpdated: string;
-}
 
 interface SupportTicketTableProps {
   tickets: TicketSummary[];
   onSelectTicket: (ticketId: string) => void;
   onOpenNewTicketModal: () => void;
+  isLoading?: boolean;
+  errorMessage?: string | null;
+  onRetry?: () => void;
 }
 
 export default function SupportTicketTable({
   tickets,
   onSelectTicket,
   onOpenNewTicketModal,
+  isLoading = false,
+  errorMessage = null,
+  onRetry,
 }: SupportTicketTableProps) {
   const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 10;
+  const totalPages = Math.max(1, Math.ceil(tickets.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageRows = tickets.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -63,14 +65,34 @@ export default function SupportTicketTable({
             </thead>
 
             <tbody className="divide-y divide-neutral-200/70">
-              {tickets.map((item) => (
+              {(isLoading || errorMessage || tickets.length === 0) && (
+                <tr>
+                  <td colSpan={6} className="py-12 px-6 text-center text-sm font-medium text-slate-500 font-['Montserrat']">
+                    {isLoading ? (
+                      "Loading your support requests..."
+                    ) : errorMessage ? (
+                      <span>
+                        {errorMessage}{" "}
+                        {onRetry && (
+                          <button type="button" onClick={onRetry} className="text-[#2563eb] underline cursor-pointer">
+                            Retry
+                          </button>
+                        )}
+                      </span>
+                    ) : (
+                      "You have not submitted any support requests yet."
+                    )}
+                  </td>
+                </tr>
+              )}
+              {pageRows.map((item) => (
                 <tr
                   key={item.id}
                   onClick={() => onSelectTicket(item.id)}
                   className="hover:bg-slate-50/70 transition-colors duration-150 cursor-pointer"
                 >
                   <td className="py-4 px-6 text-sm font-medium font-['Montserrat'] text-[#0f172a] whitespace-nowrap">
-                    {item.id}
+                    {item.ticketNumber}
                   </td>
                   <td className="py-4 px-6 min-w-[280px]">
                     <div className="text-sm font-semibold text-[#0f172a] font-['Montserrat'] leading-snug">
@@ -120,25 +142,25 @@ export default function SupportTicketTable({
         {/* Footer / Pagination */}
         <div className="px-6 py-3.5 bg-white border-t border-neutral-200 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="text-sm font-medium text-slate-500 font-['Montserrat']">
-            12 requests · Page {currentPage} of 2
+            {tickets.length} requests · Page {safePage} of {totalPages}
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage(1)}
+              disabled={safePage === 1}
+              onClick={() => setCurrentPage(safePage - 1)}
               className="px-3 py-1 rounded-sm border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer flex items-center gap-1"
             >
               <ChevronLeft className="size-3.5" />
               <span>Prev</span>
             </button>
             <span className="size-8 rounded-sm border border-slate-300 bg-slate-100 text-xs font-bold text-slate-900 flex items-center justify-center">
-              {currentPage}
+              {safePage}
             </span>
             <button
               type="button"
-              disabled={currentPage === 2}
-              onClick={() => setCurrentPage(2)}
+              disabled={safePage === totalPages}
+              onClick={() => setCurrentPage(safePage + 1)}
               className="px-3 py-1 rounded-sm border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer flex items-center gap-1"
             >
               <span>Next</span>

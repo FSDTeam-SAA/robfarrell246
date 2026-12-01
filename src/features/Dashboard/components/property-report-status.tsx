@@ -2,58 +2,30 @@
 
 import React from "react";
 import { Calendar, MoreHorizontal } from "lucide-react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-interface PropertyReport {
+export interface PropertyReport {
   id: string;
   name: string;
   code: string;
   location: string;
   created: string;
-  fitScore: number;
+  fitScore: number | null;
   status: "In Progress" | "Completed" | "Draft";
 }
 
-const properties: PropertyReport[] = [
-  {
-    id: "1",
-    name: "Maple Street Building",
-    code: "PRP-0010",
-    location: "Houston, TX",
-    created: "28 Aug 2026",
-    fitScore: 76,
-    status: "In Progress",
-  },
-  {
-    id: "2",
-    name: "Downtown Retail Center",
-    code: "PRP-0012",
-    location: "Dallas, TX",
-    created: "24 Aug 2026",
-    fitScore: 91,
-    status: "Completed",
-  },
-  {
-    id: "3",
-    name: "Sunset Strip Center",
-    code: "PRP-009",
-    location: "Plano, TX",
-    created: "24 Aug 2026",
-    fitScore: 84,
-    status: "Completed",
-  },
-  {
-    id: "4",
-    name: "Lakeside Plaza",
-    code: "PRP-0011",
-    location: "Austin, TX",
-    created: "24 Aug 2026",
-    fitScore: 76,
-    status: "Completed",
-  },
-];
+interface PropertyReportStatusProps {
+  properties: PropertyReport[];
+  isLoading?: boolean;
+  errorMessage?: string | null;
+}
 
-export function PropertyReportStatus() {
+export function PropertyReportStatus({
+  properties,
+  isLoading = false,
+  errorMessage = null,
+}: PropertyReportStatusProps) {
   return (
     <div className="w-full bg-white/90 rounded-lg border border-slate-200/90 shadow-xs backdrop-blur-sm overflow-hidden">
       {/* Table Title Header */}
@@ -61,13 +33,13 @@ export function PropertyReportStatus() {
         <h3 className="text-xl font-semibold font-['Montserrat'] text-slate-900">
           Property Report Status
         </h3>
-        <a
-          href="#all-properties"
+        <Link
+          href="/Project"
           className="text-xs font-medium font-['Montserrat'] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1"
         >
           <span>View all properties</span>
           <span>→</span>
-        </a>
+        </Link>
       </div>
 
       {/* Table */}
@@ -84,6 +56,15 @@ export function PropertyReportStatus() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-sm">
+            {(isLoading || errorMessage || properties.length === 0) && (
+              <tr>
+                <td colSpan={6} className="py-10 px-6 text-center text-sm font-medium text-slate-500 font-['Montserrat']">
+                  {isLoading
+                    ? "Loading properties..."
+                    : errorMessage || "No properties yet. Create your first analysis to see it here."}
+                </td>
+              </tr>
+            )}
             {properties.map((item) => (
               <tr
                 key={item.id}
@@ -119,12 +100,14 @@ export function PropertyReportStatus() {
                   <span
                     className={cn(
                       "inline-flex items-center justify-center px-3 py-1 rounded-md text-sm font-semibold font-['Montserrat']",
-                      item.fitScore >= 90
+                      item.fitScore === null
+                        ? "bg-slate-50 text-slate-400 border border-slate-200"
+                        : item.fitScore >= 90
                         ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                         : "bg-blue-50 text-blue-700 border border-blue-200"
                     )}
                   >
-                    {item.fitScore}/100
+                    {item.fitScore === null ? "—" : `${item.fitScore}/100`}
                   </span>
                 </td>
 
@@ -150,13 +133,13 @@ export function PropertyReportStatus() {
 
                 {/* Action Button */}
                 <td className="py-3.5 px-4 text-center">
-                  <button
-                    onClick={() => alert(`Details for ${item.name}`)}
+                  <Link
+                    href={`/Project/${item.id}`}
                     className="inline-flex items-center justify-center p-1.5 rounded-md border border-blue-200 bg-blue-50/50 hover:bg-blue-100/60 text-blue-600 transition shadow-2xs"
-                    title="View actions"
+                    title="Open analysis workspace"
                   >
                     <MoreHorizontal className="size-4" />
-                  </button>
+                  </Link>
                 </td>
               </tr>
             ))}

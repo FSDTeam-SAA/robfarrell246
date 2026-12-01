@@ -4,104 +4,38 @@ import React, { useState } from "react";
 import {
   ArrowLeft,
   ChevronRight,
-  CheckCircle2,
-  Paperclip,
   ArrowRight,
   MessageSquare,
 } from "lucide-react";
 import { toast } from "sonner";
-
-export interface ReplyMessage {
-  id: string;
-  author: string;
-  role: string;
-  roleType: "user" | "support";
-  timestamp: string;
-  avatarText: string;
-  avatarBg: string;
-  content: string;
-}
-
-export interface TicketData {
-  id: string;
-  subject: string;
-  topic: string;
-  priority: string;
-  status: "In Review" | "Resolved";
-  submittedBy: string;
-  submittedEmail: string;
-  createdOn: string;
-  assignedAgent: string;
-  project: string;
-  messages: ReplyMessage[];
-}
+import type { TicketData } from "../types/support.types";
 
 interface TicketDetailProps {
   ticket: TicketData;
   onBack: () => void;
-  onUpdateTicket?: (updatedTicket: TicketData) => void;
+  onReply: (message: string) => Promise<unknown> | void;
+  isReplying?: boolean;
 }
 
 export default function TicketDetail({
-  ticket,
+  ticket: currentTicket,
   onBack,
-  onUpdateTicket,
+  onReply,
+  isReplying = false,
 }: TicketDetailProps) {
-  const [currentTicket, setCurrentTicket] = useState<TicketData>(ticket);
   const [replyInput, setReplyInput] = useState("");
-  const [attachedFileName, setAttachedFileName] = useState<string | null>(null);
 
-  const handleToggleResolved = () => {
-    const nextStatus =
-      currentTicket.status === "In Review" ? "Resolved" : "In Review";
-    const updated = { ...currentTicket, status: nextStatus as "In Review" | "Resolved" };
-    setCurrentTicket(updated);
-    onUpdateTicket?.(updated);
-
-    if (nextStatus === "Resolved") {
-      toast.success(`Ticket ${currentTicket.id} marked as Resolved!`);
-    } else {
-      toast.info(`Ticket ${currentTicket.id} reopened to In Review.`);
-    }
-  };
-
-  const handleFileAttach = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setAttachedFileName(file.name);
-      toast.success(`Attached file: ${file.name}`);
-    }
-  };
-
-  const handleSubmitReply = () => {
+  const handleSubmitReply = async () => {
     if (!replyInput.trim()) {
       toast.error("Please enter a reply description.");
       return;
     }
-
-    const newMessage: ReplyMessage = {
-      id: `msg-${Date.now()}`,
-      author: "Sarah Jenkins, CCIM",
-      role: "Broker / Landlord",
-      roleType: "user",
-      timestamp: "Just now",
-      avatarText: "SJ",
-      avatarBg: "bg-slate-900 text-white",
-      content:
-        replyInput + (attachedFileName ? ` [Attached: ${attachedFileName}]` : ""),
-    };
-
-    const updated = {
-      ...currentTicket,
-      messages: [...currentTicket.messages, newMessage],
-    };
-
-    setCurrentTicket(updated);
-    onUpdateTicket?.(updated);
-
-    toast.success("Report reply submitted successfully!");
-    setReplyInput("");
-    setAttachedFileName(null);
+    try {
+      await onReply(replyInput.trim());
+      setReplyInput("");
+    } catch {
+      // the mutation hook already shows the error toast
+    }
   };
 
   return (
@@ -127,7 +61,7 @@ export default function TicketDetail({
           </button>
           <ChevronRight className="size-4 text-slate-400" />
           <span className="text-[#2563eb] font-bold">
-            {currentTicket.id}
+            {currentTicket.ticketNumber}
           </span>
         </div>
       </div>
@@ -139,7 +73,7 @@ export default function TicketDetail({
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Ticket ID Tag */}
             <div className="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-md text-xs font-medium font-['Montserrat'] leading-4">
-              {currentTicket.id}
+              {currentTicket.ticketNumber}
             </div>
 
             {/* Status Pill */}
@@ -165,23 +99,6 @@ export default function TicketDetail({
             </div>
           </div>
 
-          {/* Mark as Resolved Button */}
-          <button
-            type="button"
-            onClick={handleToggleResolved}
-            className={`px-6 py-2.5 rounded-sm text-sm font-medium font-['Montserrat'] flex items-center gap-2 transition cursor-pointer shadow-2xs ${
-              currentTicket.status === "Resolved"
-                ? "bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200"
-                : "bg-[#effdf5] hover:bg-[#dcfce7] text-[#16a34a] border border-[#bbf7d0]"
-            }`}
-          >
-            <CheckCircle2 className="size-4.5" />
-            <span>
-              {currentTicket.status === "Resolved"
-                ? "Reopen Ticket"
-                : "Mark as Resolved"}
-            </span>
-          </button>
         </div>
 
         {/* Ticket Subject Title */}
@@ -300,6 +217,7 @@ export default function TicketDetail({
                 <textarea
                   rows={4}
                   value={replyInput}
+                  disabled={currentTicket.isClosed}
                   onChange={(e) => setReplyInput(e.target.value)}
                   placeholder="Please describe what happened, the steps to reproduce, or the specific question you have regarding the data..."
                   className="w-full bg-transparent text-[#0f172a] text-sm font-medium font-['Montserrat'] placeholder:text-[#94a3b8] outline-none resize-none"
@@ -308,26 +226,18 @@ export default function TicketDetail({
 
               {/* Bottom Actions: Attach file & Submit Report */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-1">
-                {/* Left: Attach File */}
-                <label className="flex items-center gap-2 text-[#64748b] hover:text-[#0f172a] text-sm font-normal font-['Montserrat'] cursor-pointer transition">
-                  <Paperclip className="size-5 text-[#64748b]" />
-                  <span>
-                    {attachedFileName ? `File: ${attachedFileName}` : "Attach file"}
-                  </span>
-                  <input
-                    type="file"
-                    onChange={handleFileAttach}
-                    className="hidden"
-                  />
-                </label>
+                <p className="text-xs text-[#94a3b8] font-['Montserrat']">
+                  {currentTicket.isClosed ? "This ticket is closed." : "Our team is notified as soon as you reply."}
+                </p>
 
                 {/* Right: Submit Button */}
                 <button
                   type="button"
                   onClick={handleSubmitReply}
-                  className="px-8 py-3.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-xs flex items-center gap-2 text-base font-medium font-['Montserrat'] transition shadow-xs cursor-pointer"
+                  disabled={isReplying || currentTicket.isClosed}
+                  className="px-8 py-3.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-xs flex items-center gap-2 text-base font-medium font-['Montserrat'] transition shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  <span>Submit Report</span>
+                  <span>{isReplying ? "Sending..." : "Submit Report"}</span>
                   <ArrowRight className="size-4" />
                 </button>
               </div>
@@ -353,7 +263,7 @@ export default function TicketDetail({
               Need to add more details?
             </div>
             <div className="text-[#64748b] text-base font-normal font-['Montserrat'] leading-relaxed">
-              Use the reply form on the left to submit screenshots or clarify your inquiry.
+              Use the reply form on the left to clarify your inquiry.
             </div>
           </div>
         </div>

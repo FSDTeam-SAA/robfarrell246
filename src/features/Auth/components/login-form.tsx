@@ -93,7 +93,7 @@ export function LoginForm() {
         </label>
 
         <Link
-          href="/reset-password"
+          href="/forgot-password"
           className="text-center justify-start text-text-brand text-base font-medium font-['Montserrat'] hover:text-blue-800 hover:underline transition"
         >
           Forgot password?

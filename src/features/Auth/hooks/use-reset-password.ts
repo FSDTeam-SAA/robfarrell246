@@ -1,20 +1,33 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useMutation } from "@tanstack/react-query";
 import { resetPassword } from "../api/auth.api";
 import { toast } from "sonner";
 
 export function useResetPassword() {
   const router = useRouter();
+  const email = useSearchParams().get("email") || "";
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const mutation = useMutation({
+    mutationFn: () => resetPassword(email, password),
+    onSuccess: () => {
+      toast.success("Your password has been changed and is ready to go.");
+      setIsSuccess(true);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to reset password.");
+    },
+  });
+  const isLoading = mutation.isPending;
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!password || password.length < 6) {
@@ -27,17 +40,13 @@ export function useResetPassword() {
       return;
     }
 
-    try {
-      setIsLoading(true);
-      const res = await resetPassword({ password, confirmPassword });
-      toast.success(res.message);
-      setIsSuccess(true);
-    } catch (err: unknown) {
-      const error = err as Error;
-      toast.error(error.message || "Failed to reset password.");
-    } finally {
-      setIsLoading(false);
+    if (!email) {
+      toast.error("Missing email. Please restart the password reset.");
+      router.push("/forgot-password");
+      return;
     }
+
+    mutation.mutate();
   };
 
   const handleGoBack = () => {

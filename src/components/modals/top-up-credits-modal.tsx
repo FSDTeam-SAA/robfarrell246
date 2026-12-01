@@ -2,90 +2,73 @@
 
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { X, ArrowRight, Check, CreditCard, Loader2 } from "lucide-react";
-import { useUIStore } from "@/store/ui.store";
-
-export interface CreditPackage {
-  id: string;
-  badge: string;
-  credits: number;
-  price: number;
-  priceDisplay: string;
-  isEnterprise?: boolean;
-}
-
-export const CREDIT_PACKAGES: CreditPackage[] = [
-  {
-    id: "pack-20",
-    badge: "Standard",
-    credits: 20,
-    price: 20,
-    priceDisplay: "$ 20 USD",
-  },
-  {
-    id: "pack-50",
-    badge: "10% Savings",
-    credits: 50,
-    price: 45,
-    priceDisplay: "$ 45 USD",
-  },
-  {
-    id: "pack-150",
-    badge: "20% Savings ( Best Value )",
-    credits: 150,
-    price: 120,
-    priceDisplay: "$ 120 USD",
-  },
-  {
-    id: "pack-500",
-    badge: "30 % Enterprise pack",
-    credits: 500,
-    price: 350,
-    priceDisplay: "$ 350 USD",
-    isEnterprise: true,
-  },
-];
+import { X, ArrowRight, CreditCard, Loader2 } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  createCheckout,
+  fetchCreditPlans,
+  planToPackage,
+} from "@/features/Credit/api/credit.api";
+import type { CreditPackage } from "@/features/Credit/types/credit.types";
+import { queryKeys } from "@/lib/query-keys";
 
 interface TopUpCreditsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess?: (details: { credits: number; price: number; name: string }) => void;
 }
 
 export default function TopUpCreditsModal({
   isOpen,
   onClose,
-  onSuccess,
 }: TopUpCreditsModalProps) {
-  const { addCredits } = useUIStore();
-  const [selectedPack, setSelectedPack] = useState<CreditPackage>(CREDIT_PACKAGES[1]); // Default 50 credits
-  const [step, setStep] = useState<"select" | "processing" | "success">("select");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [step, setStep] = useState<"select" | "processing">("select");
+
+  const plansQuery = useQuery({
+    queryKey: queryKeys.creditPlans,
+    queryFn: fetchCreditPlans,
+    enabled: isOpen,
+    staleTime: 5 * 60_000,
+  });
+
+  const packages: CreditPackage[] = (plansQuery.data ?? [])
+    .slice()
+    .sort((a, b) => a.creditVolume - b.creditVolume)
+    .map((plan, _i, all) => planToPackage(plan, all));
+
+  const selectedPack =
+    packages.find((p) => p.id === selectedId) ??
+    packages[Math.min(1, packages.length - 1)] ??
+    null;
+
+  const checkoutMutation = useMutation({
+    mutationFn: (planId: string) => createCheckout(planId),
+    onSuccess: ({ url }) => {
+      if (!url) {
+        setStep("select");
+        toast.error("Could not start checkout. Please try again.");
+        return;
+      }
+      // Hand off to Stripe Checkout; credits are added by the webhook.
+      window.location.assign(url);
+    },
+    onError: (error: Error) => {
+      setStep("select");
+      toast.error(error.message || "Failed to start checkout.");
+    },
+  });
 
   const handleStartPurchase = () => {
+    if (!selectedPack) return;
     setStep("processing");
-
-    setTimeout(() => {
-      // Apply credits to store
-      addCredits(selectedPack.credits);
-
-      if (onSuccess) {
-        onSuccess({
-          credits: selectedPack.credits,
-          price: selectedPack.price,
-          name: selectedPack.badge,
-        });
-      }
-
-      setStep("success");
-    }, 1500);
+    checkoutMutation.mutate(selectedPack.id);
   };
 
   const handleClose = () => {
+    if (checkoutMutation.isPending) return;
     onClose();
-    // Reset state after dialog closes
-    setTimeout(() => {
-      setStep("select");
-    }, 300);
+    setTimeout(() => setStep("select"), 300);
   };
 
   return (
@@ -134,41 +117,35 @@ export default function TopUpCreditsModal({
               </div>
             </div>
 
-            {/* Packages Grid: 2 rows of 2 columns */}
-            <div className="self-stretch flex flex-col gap-4">
-              {/* Row 1: 20 CREDITS and 50 CREDITS */}
-              <div className="self-stretch flex flex-col sm:flex-row justify-start items-stretch gap-4">
-                {/* 20 Credits Card */}
-                {renderPackageCard(
-                  CREDIT_PACKAGES[0],
-                  selectedPack.id === CREDIT_PACKAGES[0].id,
-                  () => setSelectedPack(CREDIT_PACKAGES[0])
-                )}
-
-                {/* 50 Credits Card */}
-                {renderPackageCard(
-                  CREDIT_PACKAGES[1],
-                  selectedPack.id === CREDIT_PACKAGES[1].id,
-                  () => setSelectedPack(CREDIT_PACKAGES[1])
-                )}
-              </div>
-
-              {/* Row 2: 150 CREDITS and 500 CREDITS */}
-              <div className="self-stretch flex flex-col sm:flex-row justify-start items-stretch gap-4">
-                {/* 150 Credits Card */}
-                {renderPackageCard(
-                  CREDIT_PACKAGES[2],
-                  selectedPack.id === CREDIT_PACKAGES[2].id,
-                  () => setSelectedPack(CREDIT_PACKAGES[2])
-                )}
-
-                {/* 500 Credits Card */}
-                {renderPackageCard(
-                  CREDIT_PACKAGES[3],
-                  selectedPack.id === CREDIT_PACKAGES[3].id,
-                  () => setSelectedPack(CREDIT_PACKAGES[3])
-                )}
-              </div>
+            {/* Packages Grid (from GET /credit-plan) */}
+            <div className="self-stretch">
+              {plansQuery.isLoading && (
+                <p className="py-10 text-center text-sm text-text-secondary font-['Montserrat']">
+                  Loading credit packages...
+                </p>
+              )}
+              {plansQuery.isError && (
+                <p className="py-10 text-center text-sm text-status-error font-['Montserrat']">
+                  {(plansQuery.error as Error).message || "Failed to load credit packages."}{" "}
+                  <button type="button" onClick={() => plansQuery.refetch()} className="underline cursor-pointer">
+                    Retry
+                  </button>
+                </p>
+              )}
+              {plansQuery.isSuccess && packages.length === 0 && (
+                <p className="py-10 text-center text-sm text-text-secondary font-['Montserrat']">
+                  No credit packages are available right now.
+                </p>
+              )}
+              {packages.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {packages.map((pack) =>
+                    renderPackageCard(pack, selectedPack?.id === pack.id, () =>
+                      setSelectedId(pack.id)
+                    )
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Default Card Information */}
@@ -179,15 +156,15 @@ export default function TopUpCreditsModal({
                 </div>
                 <div className="truncate">
                   <span className="text-text-secondary text-sm font-medium font-['Montserrat']">
-                    Default Card:{" "}
+                    Payment:{" "}
                   </span>
                   <span className="text-text-primary text-sm font-semibold font-['Montserrat']">
-                    Visa ending in 4242
+                    Secure checkout via Stripe
                   </span>
                 </div>
               </div>
               <div className="text-status-success text-sm font-semibold font-['Montserrat'] shrink-0">
-                Instant Deposit
+                Instant Credit
               </div>
             </div>
 
@@ -211,10 +188,11 @@ export default function TopUpCreditsModal({
               <button
                 type="button"
                 onClick={handleStartPurchase}
-                className="flex-1 px-8 py-3.5 bg-text-brand hover:bg-blue-700 active:bg-blue-800 rounded-xs flex justify-center items-center gap-2.5 transition shadow-xs cursor-pointer"
+                disabled={!selectedPack}
+                className="disabled:opacity-50 flex-1 px-8 py-3.5 bg-text-brand hover:bg-blue-700 active:bg-blue-800 rounded-xs flex justify-center items-center gap-2.5 transition shadow-xs cursor-pointer"
               >
                 <span className="text-bg-canvas text-base font-medium font-['Montserrat']">
-                  Purchase {selectedPack.credits} credit for ${selectedPack.price}
+                  {selectedPack ? `Purchase ${selectedPack.credits} credit for $${selectedPack.price}` : "Select a package"}
                 </span>
                 <div className="size-5 flex items-center justify-center">
                   <ArrowRight className="size-4 text-bg-canvas" strokeWidth={2.5} />
@@ -271,77 +249,12 @@ export default function TopUpCreditsModal({
                 Processing Payment With Stripe
               </div>
               <div className="self-stretch text-center text-text-secondary text-sm font-normal font-['Montserrat']">
-                Authorizing transaction for ${selectedPack.price}.......
+                Redirecting to secure checkout{selectedPack ? ` for $${selectedPack.price}` : ""}.......
               </div>
             </div>
           </div>
         )}
 
-        {/* ================= STEP 3: PAYMENT SUCCESSFUL ================= */}
-        {step === "success" && (
-          <div className="w-full p-6 bg-bg-surface rounded-sm flex flex-col justify-center items-center gap-8 sm:gap-10 min-h-[460px]">
-            {/* Header */}
-            <div className="self-stretch flex flex-col justify-start items-start gap-4">
-              <div className="self-stretch pb-4 border-b border-gray-100 flex justify-between items-start overflow-hidden">
-                <div className="flex-1 flex justify-start items-center gap-2">
-                  <div className="size-8 relative overflow-hidden flex items-center justify-center">
-                    <svg
-                      className="size-7 text-status-warning"
-                      viewBox="0 0 28 28"
-                      fill="none"
-                      xmlns="http://www.w3.org/2000/svg"
-                    >
-                      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.2" />
-                      <circle cx="16" cy="16" r="8" stroke="currentColor" strokeWidth="2" strokeDasharray="2 2" />
-                      <path d="M12 8.5V15.5M10 10H14M10 14H14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
-                  </div>
-                  <div className="justify-start text-text-primary text-xl font-semibold font-['Montserrat']">
-                    Top Up Credits
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="size-8 flex justify-center items-center rounded-full hover:bg-slate-100 text-zinc-500 transition cursor-pointer"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Success Check Icon */}
-            <div className="size-28 p-2.5 bg-bg-success-subtle rounded-full flex justify-center items-center shadow-xs animate-in zoom-in-75 duration-200">
-              <div className="size-16 rounded-full bg-emerald-500 flex items-center justify-center text-white shadow-sm">
-                <Check className="size-9 stroke-[3]" />
-              </div>
-            </div>
-
-            {/* Success Text */}
-            <div className="self-stretch flex flex-col justify-center items-center gap-2">
-              <div className="text-center text-text-primary text-2xl font-bold font-['Montserrat']">
-                Payment Successful!
-              </div>
-              <div className="self-stretch text-center text-text-secondary text-sm font-normal font-['Montserrat']">
-                {selectedPack.credits} Credits have been deposited to your wallet.
-              </div>
-            </div>
-
-            {/* Continue Working Button */}
-            <button
-              type="button"
-              onClick={handleClose}
-              className="self-stretch px-8 py-4 bg-text-brand hover:bg-blue-700 active:bg-blue-800 rounded-xs flex justify-center items-center gap-2.5 transition shadow-xs cursor-pointer"
-            >
-              <span className="text-bg-canvas text-base font-medium font-['Montserrat']">
-                Continue Working
-              </span>
-              <div className="size-5 flex items-center justify-center">
-                <ArrowRight className="size-4 text-bg-canvas" strokeWidth={2.5} />
-              </div>
-            </button>
-          </div>
-        )}
       </DialogContent>
     </Dialog>
   );

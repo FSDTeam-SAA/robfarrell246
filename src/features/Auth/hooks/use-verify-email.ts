@@ -2,17 +2,16 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { verifyEmailCode, resendVerificationCode } from "../api/auth.api";
+import { useMutation } from "@tanstack/react-query";
+import { verifyEmailCode, requestPasswordReset } from "../api/auth.api";
 import { toast } from "sonner";
 
 export function useVerifyEmail() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const email = searchParams.get("email") || "you@gmail.com";
+  const email = searchParams.get("email") || "";
 
   const [otp, setOtp] = useState<string[]>(["", "", "", "", "", ""]);
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [isResending, setIsResending] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -71,43 +70,49 @@ export function useVerifyEmail() {
     inputRefs.current[nextIndex]?.focus();
   };
 
-  const handleVerify = async (e?: React.FormEvent) => {
+  const verifyMutation = useMutation({
+    mutationFn: (code: string) => verifyEmailCode(email, code),
+    onSuccess: () => {
+      toast.success("Email verified successfully!");
+      router.push(`/reset-password?email=${encodeURIComponent(email)}`);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Invalid verification code.");
+    },
+  });
+
+  const resendMutation = useMutation({
+    mutationFn: () => requestPasswordReset(email),
+    onSuccess: () => {
+      toast.success(`A new 6-digit verification code has been sent to ${email}.`);
+      setResendCooldown(60);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to resend code.");
+    },
+  });
+
+  const isVerifying = verifyMutation.isPending;
+  const isResending = resendMutation.isPending;
+
+  const handleVerify = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (!email) {
+      toast.error("Missing email. Please restart the password reset.");
+      router.push("/forgot-password");
+      return;
+    }
     const code = otp.join("");
     if (code.length < 6) {
       toast.error("Please enter all 6 digits of your verification code.");
       return;
     }
-
-    try {
-      setIsVerifying(true);
-      const res = await verifyEmailCode(email, code);
-      toast.success(res.message);
-      setTimeout(() => {
-        router.push("/");
-      }, 1000);
-    } catch (err: unknown) {
-      const error = err as Error;
-      toast.error(error.message || "Invalid verification code.");
-    } finally {
-      setIsVerifying(false);
-    }
+    verifyMutation.mutate(code);
   };
 
-  const handleResend = async () => {
-    if (resendCooldown > 0 || isResending) return;
-
-    try {
-      setIsResending(true);
-      const res = await resendVerificationCode(email);
-      toast.success(res.message);
-      setResendCooldown(60);
-    } catch (err: unknown) {
-      const error = err as Error;
-      toast.error(error.message || "Failed to resend code.");
-    } finally {
-      setIsResending(false);
-    }
+  const handleResend = () => {
+    if (resendCooldown > 0 || isResending || !email) return;
+    resendMutation.mutate();
   };
 
   const handleGoBack = () => {

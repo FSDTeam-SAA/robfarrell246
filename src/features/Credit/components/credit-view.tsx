@@ -15,7 +15,10 @@ export function CreditView() {
     setCurrentPage,
     isTopUpOpen,
     setIsTopUpOpen,
-    handleTopUpSuccess,
+    isLoading,
+    isError,
+    error,
+    refetch,
   } = useCredit();
 
   return (
@@ -30,13 +33,15 @@ export function CreditView() {
         currentPage={currentPage}
         totalPages={totalPages}
         onPageChange={setCurrentPage}
+        isLoading={isLoading}
+        errorMessage={isError ? error?.message || "Failed to load credit ledger." : null}
+        onRetry={() => refetch()}
       />
 
       {/* Top Up Credits Multi-Step Modal */}
       <TopUpCreditsModal
         isOpen={isTopUpOpen}
         onClose={() => setIsTopUpOpen(false)}
-        onSuccess={handleTopUpSuccess}
       />
     </div>
   );
