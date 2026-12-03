@@ -1,0 +1,248 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Image from "next/image";
+import { CheckCircle2, Coins, Loader2, Sparkles, Store, X, XCircle } from "lucide-react";
+
+import { CONCEPT_CATALOG, ESTIMATED_CONCEPT_CREDITS } from "../../api/analysis.options";
+import { parseAddress } from "../../api/analysis.api";
+import type { AnalysisFormData, ConceptCardData } from "../../types/analysis.types";
+import { PrimaryButton, SelectInput, StepCard } from "../wizard-ui";
+
+function ConceptCard({ concept, rank, onOpen }: { concept: ConceptCardData; rank: number; onOpen: () => void }) {
+  const rows: [string, string, string][] = [
+    ["Market Demand:", concept.marketDemand, "text-[#0F172A]"],
+    ["Space Compatibility:", concept.spaceCompatibility, "text-[#16A34A]"],
+    ["Estimated Build-Out:", concept.buildOut, "text-[#0F172A]"],
+    ["Tenant Net Investment:", concept.netInvestment, "text-[#2563EB]"],
+  ];
+
+  return (
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-[8px] border border-[#CBD5E1] bg-[#F8FAFC]">
+      <div className="relative h-[280px] w-full p-4">
+        <Image src={concept.imageUrl} alt={concept.name} fill sizes="(max-width: 1280px) 100vw, 33vw" className="object-cover" />
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="rounded-[6px] bg-[#0F172A] px-2 py-1 text-[14px] font-medium text-white">#{rank} Concept</span>
+          <span className="rounded-[6px] bg-[#F0FDF4] px-2 py-1 text-[14px] font-medium text-[#15803D]">
+            Fit Score: {concept.fitScore}/100
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-3 p-6">
+        <div className="flex flex-1 flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <h3 className="truncate text-[20px] font-bold text-[#0F172A]" title={concept.name}>
+              {concept.name}
+            </h3>
+            <p className="line-clamp-2 text-[14px] text-[#475569]" title={concept.summary}>
+              {concept.summary}
+            </p>
+          </div>
+          <div className="h-px w-full bg-[#CBD5E1]" />
+          <dl className="flex flex-col gap-4 text-[14px]">
+            {rows.map(([label, value, tone]) => (
+              <div key={label} className="flex gap-4">
+                <dt className="flex-1 font-medium text-[#475569]">{label}</dt>
+                <dd className={`flex-1 font-semibold ${tone}`}>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-auto flex flex-col gap-4 rounded-[8px] bg-[#F1F5F9] p-3 text-[14px]">
+            <p>
+              <span className="font-bold text-[#16A34A]">Major Strength:</span>{" "}
+              <span className="text-[#475569]">{concept.strength}</span>
+            </p>
+            <p>
+              <span className="font-bold text-[#DC2626]">Major Risk:</span>{" "}
+              <span className="text-[#475569]">{concept.risk}</span>
+            </p>
+          </div>
+        </div>
+        <PrimaryButton onClick={onOpen} className="w-full">
+          View Full Analysis Workspace
+        </PrimaryButton>
+      </div>
+    </article>
+  );
+}
+
+function GenerateConceptModal({
+  open,
+  onClose,
+  onSubmit,
+  isSubmitting,
+  creditBalance,
+  existing,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSubmit: (conceptId: string) => Promise<unknown>;
+  isSubmitting: boolean;
+  creditBalance: number;
+  existing: string[];
+}) {
+  const options = CONCEPT_CATALOG.filter((c) => !existing.includes(c.value));
+  const [conceptId, setConceptId] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !isSubmitting && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, isSubmitting, onClose]);
+
+  if (!open) return null;
+  const selected = conceptId || options[0]?.value || "";
+
+  const submit = async () => {
+    if (!selected) return;
+    try {
+      await onSubmit(selected);
+      setConceptId("");
+      onClose();
+    } catch {
+      // toast already shown by the mutation
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-[#0F172A]/30 backdrop-blur-[8px]" onClick={() => !isSubmitting && onClose()} />
+      <div className="relative z-10 w-full max-w-[628px] overflow-hidden rounded-[4px] bg-white">
+        <div className="flex items-center gap-2 border-b border-[#DDDDDE] p-6">
+          <Store className="size-6 text-[#0F172A]" />
+          <h3 className="flex-1 text-[20px] font-semibold text-[#0F172A]">Generate Another Concept</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            aria-label="Close"
+            className="rounded p-1 text-[#475569] hover:bg-[#F1F5F9]"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-4 p-6">
+          <p className="text-[14px] text-[#475569]">
+            Run an additional AI spatial transformation and financial model for this space under a different tenant
+            archetype.
+          </p>
+          <label className="flex flex-col gap-2">
+            <span className="text-[16px] text-[#0F172A]">Target Concept Category</span>
+            <SelectInput value={selected} onChange={setConceptId} options={options} />
+          </label>
+          <div className="flex items-center justify-between gap-4 rounded-[4px] bg-[#FFFBEB] px-4 py-3 text-[14px]">
+            <span className="flex items-center gap-2 text-[#475569]">
+              <Coins className="size-5 text-[#F59E0B]" />
+              Credit Cost: <span className="font-bold text-[#F59E0B]">{ESTIMATED_CONCEPT_CREDITS} Credits</span>
+            </span>
+            <span className="text-[#475569]">
+              Your Balance: <span className="font-bold text-[#2563EB]">{creditBalance}</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="flex gap-4 border-t border-[#DDDDDE] p-6">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="inline-flex flex-1 items-center justify-center gap-2.5 rounded-[2px] bg-[#F1F5F9] px-8 py-4 text-[16px] font-medium text-[#475569] hover:bg-[#E2E8F0] disabled:opacity-60"
+          >
+            <XCircle className="size-5" />
+            Cancel
+          </button>
+          <PrimaryButton
+            onClick={submit}
+            disabled={isSubmitting || !selected || creditBalance < 1}
+            icon={null}
+            className="flex-1"
+            leadingIcon={isSubmitting ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />}
+          >
+            {isSubmitting ? "Synthesizing..." : "Synthesize Concept"}
+          </PrimaryButton>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface RecommendationsStepProps {
+  form: AnalysisFormData;
+  concepts: ConceptCardData[];
+  onOpenWorkspace: () => void;
+  onGenerate: (conceptId: string) => Promise<unknown>;
+  isGenerating: boolean;
+  creditBalance: number;
+}
+
+export function RecommendationsStep({
+  form,
+  concepts,
+  onOpenWorkspace,
+  onGenerate,
+  isGenerating,
+  creditBalance,
+}: RecommendationsStepProps) {
+  const [modalOpen, setModalOpen] = useState(false);
+  const { street, city } = parseAddress(form.address);
+  const sqft = Number(form.squareFootage);
+  const place = [street, city].filter(Boolean).join(", ");
+
+  return (
+    <div className="flex flex-col items-center gap-6">
+      <StepCard>
+        <header className="border-b border-[#DDDDDE] px-3 py-2">
+          <div className="flex flex-wrap items-start gap-4 p-2.5">
+            <CheckCircle2 className="size-6 shrink-0 text-[#16A34A]" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <p className="text-[12px] font-bold text-[#16A34A]">Feasibility Analysis Completed Successfully</p>
+              <h2 className="text-[18px] font-semibold text-[#0F172A]">
+                Top {Math.min(concepts.length, 3) || 3} Recommended Tenant Archetypes
+              </h2>
+              <p className="text-[14px] text-[#475569]">
+                Targeted concepts algorithmically optimized for {place || "this property"}
+                {Number.isFinite(sqft) && sqft > 0 ? ` (${sqft.toLocaleString("en-US")} SF)` : ""}.
+              </p>
+            </div>
+            <PrimaryButton
+              onClick={() => setModalOpen(true)}
+              icon={null}
+              leadingIcon={<Sparkles className="size-5" />}
+            >
+              Generate Another Concept
+            </PrimaryButton>
+          </div>
+        </header>
+
+        <div className="p-5">
+          {concepts.length ? (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {concepts.map((concept, index) => (
+                <ConceptCard key={concept.conceptId} concept={concept} rank={index + 1} onOpen={onOpenWorkspace} />
+              ))}
+            </div>
+          ) : (
+            <p className="py-10 text-center text-[14px] text-[#475569]">
+              The analysis finished without ranked concepts. Open the workspace for the full report, or generate a
+              concept manually.
+            </p>
+          )}
+        </div>
+      </StepCard>
+
+      <PrimaryButton onClick={onOpenWorkspace}>Explore Potential Corporate Tenants</PrimaryButton>
+
+      <GenerateConceptModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        onSubmit={onGenerate}
+        isSubmitting={isGenerating}
+        creditBalance={creditBalance}
+        existing={concepts.map((c) => c.conceptId)}
+      />
+    </div>
+  );
+}

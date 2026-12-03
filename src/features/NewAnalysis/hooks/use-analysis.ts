@@ -1,61 +1,261 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
-import { AnalysisFormData } from "../types/analysis.types";
-import { DEFAULT_ANALYSIS_DATA, submitAnalysis } from "../api/analysis.api";
+
+import { fetchAiRun, fetchAnalysis, updateAnalysis } from "@/features/Project/api/project.api";
 import { useCreditBalance } from "@/hooks/use-profile";
+import { getErrorMessage } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
+import type {
+  AnalysisFormData,
+  ConceptCardData,
+  SystemKey,
+  WizardStep,
+} from "../types/analysis.types";
+import {
+  buildConceptCard,
+  conceptCardsFromResults,
+  conceptName,
+  createEmptyForm,
+  fromAnalysisDto,
+  runCostEstimate,
+  runFitScore,
+  saveDraft,
+  submitAnalysis,
+} from "../api/analysis.api";
+
+const ACTIVE = ["pending", "running"];
+const FINISHED = ["completed", "partial"];
+
+function validate(step: WizardStep, form: AnalysisFormData): string | null {
+  if (step === 1) {
+    if (!form.address.trim()) return "Please enter the property address.";
+    if (!form.suiteName.trim()) return "Please enter the property / suite name.";
+    const sqft = Number(form.squareFootage);
+    if (!form.squareFootage.trim() || !Number.isFinite(sqft) || sqft <= 0)
+      return "Please enter the rentable square footage.";
+  }
+  return null;
+}
 
 export function useAnalysis() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { data: session } = useSession();
   const { creditBalance } = useCreditBalance();
-  const [form, setForm] = useState<AnalysisFormData>(DEFAULT_ANALYSIS_DATA);
 
-  const mutation = useMutation({
-    mutationFn: (data: AnalysisFormData) => {
-      const userId = session?.user?.id;
-      if (!userId) throw new Error("Your session has expired. Please sign in again.");
-      return submitAnalysis(data, userId);
+  // Read once on mount: later router.replace() calls must not re-trigger the draft load.
+  const [initialId] = useState(() => searchParams.get("id"));
+  const [initialRun] = useState(() => searchParams.get("run"));
+
+  const [step, setStep] = useState<WizardStep>(initialRun ? 7 : 1);
+  const [maxStep, setMaxStep] = useState<WizardStep>(initialRun ? 7 : 1);
+  const [form, setForm] = useState<AnalysisFormData>(createEmptyForm);
+  const [analysisId, setAnalysisId] = useState<string | null>(initialId);
+  const [runId, setRunId] = useState<string | null>(initialRun);
+  const [systemTab, setSystemTab] = useState<SystemKey>("plumbing");
+  const [extraConcepts, setExtraConcepts] = useState<ConceptCardData[]>([]);
+
+  const userId = session?.user?.id;
+
+  // ─── Resume a saved draft (?id=) ───
+  const draftQuery = useQuery({
+    queryKey: queryKeys.analysis(initialId ?? ""),
+    queryFn: () => fetchAnalysis(initialId as string),
+    enabled: !!initialId,
+  });
+  // Adjust state while rendering (not in an effect) once the draft arrives.
+  const [hydratedFrom, setHydratedFrom] = useState<string | null>(null);
+  if (draftQuery.data && hydratedFrom !== draftQuery.data._id) {
+    setHydratedFrom(draftQuery.data._id);
+    setForm(fromAnalysisDto(draftQuery.data));
+    if (!initialRun) setMaxStep(6);
+  }
+
+  // ─── Poll the AI run while it is active ───
+  const runQuery = useQuery({
+    queryKey: queryKeys.aiRun(runId),
+    queryFn: () => fetchAiRun(runId as string),
+    enabled: !!runId,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return !status || ACTIVE.includes(status) ? 4000 : false;
     },
-    onSuccess: ({ analysis }) => {
-      toast.success(`AI Spatial Feasibility Study started for "${form.propertyName}"!`);
+  });
+  const run = runQuery.data ?? null;
+  const runFinished = !!run && FINISHED.includes(run.status);
+  const runFailed = run?.status === "failed";
+
+  const goTo = useCallback((next: WizardStep) => {
+    setStep(next);
+    setMaxStep((prev) => (next > prev ? next : prev));
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  // Finished run -> mark the analysis completed and move to Recommendations.
+  const advancedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!run || !runFinished || advancedRef.current === run.runId) return;
+    advancedRef.current = run.runId;
+    if (analysisId) {
+      void updateAnalysis(analysisId, { status: "completed" })
+        .catch(() => undefined)
+        .finally(() => {
+          queryClient.invalidateQueries({ queryKey: queryKeys.analysesAll });
+          queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+          queryClient.invalidateQueries({ queryKey: queryKeys.creditUsageAll });
+          queryClient.invalidateQueries({ queryKey: queryKeys.notificationsAll });
+        });
+    }
+    // No cleanup on purpose: a refetch inside this window must not cancel the hand-off,
+    // and advancedRef already blocks a second schedule for the same run.
+    setTimeout(() => goTo(8), 1200);
+  }, [run, runFinished, analysisId, goTo, queryClient]);
+
+  // ─── Mutations ───
+  const requireUser = () => {
+    if (!userId) throw new Error("Your session has expired. Please sign in again.");
+    return userId;
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: () => saveDraft(form, requireUser(), analysisId),
+    onSuccess: (analysis) => {
+      setAnalysisId(analysis._id);
+      queryClient.invalidateQueries({ queryKey: queryKeys.analysesAll });
+      toast.success("Draft saved.");
+      router.push("/Project");
+    },
+    onError: (error) => toast.error(getErrorMessage(error, "Failed to save the draft.")),
+  });
+
+  const runMutation = useMutation({
+    mutationFn: () => submitAnalysis(form, requireUser(), analysisId),
+    onSuccess: ({ analysis, run: started }) => {
+      setAnalysisId(analysis._id);
+      setRunId(started.runId);
+      // The URL change below re-mounts the wizard; seed the cache so it resumes instantly.
+      queryClient.setQueryData(queryKeys.analysis(analysis._id), analysis);
+      queryClient.setQueryData(queryKeys.aiRun(started.runId), started);
       queryClient.invalidateQueries({ queryKey: queryKeys.analysesAll });
       queryClient.invalidateQueries({ queryKey: queryKeys.aiRunsAll });
-      router.push(`/Project/${analysis._id}`);
+      // Keep the run in the URL so a refresh resumes the Processing step.
+      router.replace(`/NewAnalysis?id=${analysis._id}&run=${started.runId}`, { scroll: false });
+      goTo(7);
     },
-    onError: (error: Error) => {
-      toast.error(error.message || "Failed to start the analysis.");
-      // The property may already be saved even if the AI job could not start.
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Failed to start the analysis."));
       queryClient.invalidateQueries({ queryKey: queryKeys.analysesAll });
     },
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.propertyName.trim() || !form.propertyAddress.trim()) {
-      toast.error("Please fill in property name and address.");
+  const conceptMutation = useMutation({
+    mutationFn: async (conceptId: string) => {
+      if (!analysisId) throw new Error("Run the feasibility analysis first.");
+      const [fit, cost] = await Promise.allSettled([
+        runFitScore(analysisId, conceptId),
+        runCostEstimate(analysisId, conceptId),
+      ]);
+      if (fit.status === "rejected") throw fit.reason;
+      const fitResult = fit.value.results ?? null;
+      return buildConceptCard(
+        {
+          conceptId,
+          name: conceptName(conceptId),
+          score: fitResult?.overall_score ?? 0,
+          fit: fitResult,
+          cost: cost.status === "fulfilled" ? cost.value.results : null,
+        },
+        form,
+      );
+    },
+    onSuccess: (card) => {
+      setExtraConcepts((prev) => [...prev.filter((c) => c.conceptId !== card.conceptId), card]);
+      queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+      queryClient.invalidateQueries({ queryKey: queryKeys.creditUsageAll });
+      toast.success(`${card.name} concept synthesized.`);
+    },
+    onError: (error) => toast.error(getErrorMessage(error, "Failed to generate the concept.")),
+  });
+
+  // ─── Navigation ───
+  const next = () => {
+    const error = validate(step, form);
+    if (error) {
+      toast.error(error);
       return;
     }
-
-    if (creditBalance < 1) {
-      toast.error("Insufficient credit balance. Please top up your wallet.");
+    if (step === 6) {
+      if (creditBalance < 1) {
+        toast.error("Insufficient credit balance. Please top up your wallet.");
+        return;
+      }
+      runMutation.mutate();
       return;
     }
-
-    mutation.mutate(form);
+    if (step === 7) {
+      if (runFinished) goTo(8);
+      return;
+    }
+    if (step === 8) {
+      if (analysisId) router.push(`/Project/${analysisId}`);
+      return;
+    }
+    goTo((step + 1) as WizardStep);
   };
+
+  /** Stepper clicks: only back to steps already reached, never into/out of processing. */
+  const jumpTo = (target: WizardStep) => {
+    if (target === step || target > maxStep) return;
+    if (step >= 7 || target >= 7) return;
+    goTo(target);
+  };
+
+  const saveAndExit = () => {
+    if (!form.address.trim() && !form.suiteName.trim()) {
+      router.push("/Project");
+      return;
+    }
+    saveMutation.mutate();
+  };
+
+  const retryRun = () => runMutation.mutate();
+
+  const concepts = useMemo(
+    () => [...conceptCardsFromResults(run?.results, form), ...extraConcepts],
+    [run?.results, form, extraConcepts],
+  );
 
   return {
+    step,
+    maxStep,
     form,
     setForm,
+    systemTab,
+    setSystemTab,
+    next,
+    goTo,
+    jumpTo,
+    saveAndExit,
+    isSaving: saveMutation.isPending,
+    isStartingRun: runMutation.isPending,
+    isLoadingDraft: draftQuery.isLoading && !initialRun,
     creditBalance,
-    isSubmitting: mutation.isPending,
-    handleSubmit,
+    analysisId,
+    run,
+    runFinished,
+    runFailed,
+    runErrors: run?.errors ?? [],
+    retryRun,
+    concepts,
+    generateConcept: (conceptId: string) => conceptMutation.mutateAsync(conceptId),
+    isGeneratingConcept: conceptMutation.isPending,
   };
 }
+
+export type AnalysisWizard = ReturnType<typeof useAnalysis>;

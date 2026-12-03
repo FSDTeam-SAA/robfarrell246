@@ -47,7 +47,7 @@ export function Navbar({
     } else if (pathname.toLowerCase().includes("credit")) {
       displayTitle = "AI Credits & Wallet";
       displayDesc = displayDesc || `${greet}, ${firstName(session?.user?.name)}. Here’s what’s happening across your retail portfolio.`;
-    } else if (/^\/project\/.+/i.test(pathname)) {
+    } else if (/^\/project\/.+/i.test(pathname) || pathname.toLowerCase().startsWith("/newanalysis")) {
       // Project workspace: the Figma top bar carries no page title.
       displayTitle = " ";
       displayDesc = " ";

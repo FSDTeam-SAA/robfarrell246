@@ -76,10 +76,10 @@ export function ProjectCard({ project, onDelete }: ProjectCardProps) {
         <div className="h-px w-full bg-[#CBD5E1]" />
 
         <Link
-          href={`/Project/${project.id}`}
+          href={project.status === "Draft" ? `/NewAnalysis?id=${project.id}` : `/Project/${project.id}`}
           className="mt-1 flex h-[52px] items-center justify-center gap-2.5 rounded-[2px] bg-text-brand px-8 text-[16px] font-medium text-bg-canvas transition hover:bg-blue-700"
         >
-          Open Analysis Workspace
+          {project.status === "Draft" ? "Continue Analysis Setup" : "Open Analysis Workspace"}
           <ArrowRight className="h-5 w-5" aria-hidden="true" />
         </Link>
       </div>
