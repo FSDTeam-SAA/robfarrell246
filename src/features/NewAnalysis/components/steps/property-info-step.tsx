@@ -1,13 +1,25 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { MapPin } from "lucide-react";
+
+import { useDebounce } from "@/hooks/use-debounce";
+import { geocodeAddress } from "@/lib/google-maps";
 
 import { SPACE_TYPES } from "../../api/analysis.options";
 import { parseAddress } from "../../api/analysis.api";
+import { AddressInput } from "../address-input";
 import type { StepProps } from "./step-props";
 import { Field, NumberInput, SelectInput, StepCard, StepCardBody, StepCardHeader, TextInput } from "../wizard-ui";
 
-export function PropertyInfoStep({ form, update, geo }: StepProps & { geo?: { lat: number; lng: number } | null }) {
+export function PropertyInfoStep({ form, update }: StepProps) {
+  const address = useDebounce(form.address, 600);
+  const { data: geo } = useQuery({
+    queryKey: ["geocode", address],
+    queryFn: () => geocodeAddress(address),
+    enabled: !!address.trim(),
+    staleTime: Infinity,
+  });
   const { street, locality, city } = parseAddress(form.address);
 
   return (
@@ -18,12 +30,7 @@ export function PropertyInfoStep({ form, update, geo }: StepProps & { geo?: { la
       />
       <StepCardBody>
         <Field label="Property Address">
-          <TextInput
-            value={form.address}
-            onChange={(v) => update({ address: v })}
-            placeholder="1601 S Congress Ave, Austin, TX 78704"
-            icon={<MapPin className="size-4" />}
-          />
+          <AddressInput value={form.address} onChange={(v) => update({ address: v })} />
         </Field>
 
         {street && (
@@ -45,7 +52,7 @@ export function PropertyInfoStep({ form, update, geo }: StepProps & { geo?: { la
               </p>
               <p>
                 <span className="font-bold">Lng:</span>{" "}
-                {geo ? `${geo.lng.toFixed(4)}° ${geo.lng >= 0 ? "E" : "W"}` : "—"}
+                {geo ? `${Math.abs(geo.lng).toFixed(4)}° ${geo.lng >= 0 ? "E" : "W"}` : "—"}
               </p>
               {geo ? (
                 <span className="rounded-[2px] bg-[#F0FDF4] px-2 py-1 font-bold text-[#16A34A]">Verified Geocode</span>

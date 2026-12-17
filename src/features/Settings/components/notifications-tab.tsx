@@ -1,105 +1,53 @@
 "use client";
 
-import React from "react";
-import { NotificationFormData } from "../types/settings.types";
+import { Check } from "lucide-react";
 
-interface NotificationsTabProps {
-  notifications: NotificationFormData;
-  setNotifications: React.Dispatch<React.SetStateAction<NotificationFormData>>;
-  onSubmit: (e: React.FormEvent) => void;
-}
+import type { NotificationPreferences, UserProfile } from "@/types/user.types";
+import { useNotificationSettings } from "../hooks/use-settings";
+import { SettingsCard, SettingsRow } from "./settings-ui";
 
-export function NotificationsTab({
-  notifications,
-  setNotifications,
-  onSubmit,
-}: NotificationsTabProps) {
+const ROWS: { key: keyof NotificationPreferences; title: string; text: string }[] = [
+  {
+    key: "analysisCompleted",
+    title: "Analysis Completed",
+    text: "Receive instant email alerts when AI market calculations finish.",
+  },
+  { key: "lowCredit", title: "Low Credit Warning", text: "Alert when balance falls below 10 credits." },
+  { key: "billing", title: "Billing Receipts", text: "Receipt emailed after every credit purchase." },
+];
+
+const ALL_ON: NotificationPreferences = { analysisCompleted: true, lowCredit: true, billing: true };
+
+export function NotificationsTab({ user }: { user: UserProfile }) {
+  const save = useNotificationSettings();
+  const preferences = { ...ALL_ON, ...user.notificationPreferences };
+
   return (
-    <div className="w-full bg-white rounded-lg border border-neutral-200 shadow-xs overflow-hidden">
-      <div className="px-6 py-4 border-b border-neutral-200 flex justify-between items-center bg-white">
-        <h2 className="text-[#0f172a] text-xl font-semibold font-['Montserrat']">
-          Notification & Email Preferences
-        </h2>
-      </div>
-
-      <form onSubmit={onSubmit} className="p-6 md:p-8 space-y-6">
-        <div className="divide-y divide-slate-100 border border-slate-200 rounded-sm overflow-hidden">
-          <div className="p-4 flex items-center justify-between bg-white">
-            <div>
-              <h4 className="text-sm font-semibold text-slate-900 font-['Montserrat']">
-                Spatial Analysis Completed Alerts
-              </h4>
-              <p className="text-xs text-slate-500 font-['Montserrat']">
-                Receive an immediate email when retail fit scores and tenant models are computed.
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              checked={notifications.notifyAnalysis}
-              onChange={(e) =>
-                setNotifications((prev) => ({
-                  ...prev,
-                  notifyAnalysis: e.target.checked,
-                }))
-              }
-              className="size-4 text-blue-600 rounded cursor-pointer"
-            />
-          </div>
-
-          <div className="p-4 flex items-center justify-between bg-white">
-            <div>
-              <h4 className="text-sm font-semibold text-slate-900 font-['Montserrat']">
-                Credit Quota & Ledger Alerts
-              </h4>
-              <p className="text-xs text-slate-500 font-['Montserrat']">
-                Get notified when your credit balance drops below 20% or renews.
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              checked={notifications.notifyCredits}
-              onChange={(e) =>
-                setNotifications((prev) => ({
-                  ...prev,
-                  notifyCredits: e.target.checked,
-                }))
-              }
-              className="size-4 text-blue-600 rounded cursor-pointer"
-            />
-          </div>
-
-          <div className="p-4 flex items-center justify-between bg-white">
-            <div>
-              <h4 className="text-sm font-semibold text-slate-900 font-['Montserrat']">
-                Product Releases & AI Roadmap Updates
-              </h4>
-              <p className="text-xs text-slate-500 font-['Montserrat']">
-                Stay up to date with new spatial modeling features and market coverage.
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              checked={notifications.notifyMarketing}
-              onChange={(e) =>
-                setNotifications((prev) => ({
-                  ...prev,
-                  notifyMarketing: e.target.checked,
-                }))
-              }
-              className="size-4 text-blue-600 rounded cursor-pointer"
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-end pt-2">
-          <button
-            type="submit"
-            className="px-8 py-3.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-sm text-base font-medium font-['Montserrat'] transition shadow-xs cursor-pointer"
-          >
-            Save Notification Preferences
-          </button>
-        </div>
-      </form>
-    </div>
+    <SettingsCard title="Email & In-App Notification Alerts">
+      {ROWS.map((row) => (
+        <SettingsRow
+          key={row.key}
+          title={row.title}
+          text={row.text}
+          action={
+            <label className="relative flex h-6 w-6 cursor-pointer items-center justify-center">
+              <input
+                type="checkbox"
+                aria-label={row.title}
+                checked={preferences[row.key]}
+                disabled={save.isPending}
+                onChange={(event) => save.mutate({ ...preferences, [row.key]: event.target.checked })}
+                className="peer absolute inset-0 cursor-pointer appearance-none rounded-[6px] border-2 border-[#94A3B8] outline-none transition checked:border-[#16A34A] focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+              />
+              <Check
+                className="pointer-events-none hidden h-3.5 w-3.5 text-[#16A34A] peer-checked:block"
+                strokeWidth={3}
+                aria-hidden="true"
+              />
+            </label>
+          }
+        />
+      ))}
+    </SettingsCard>
   );
 }

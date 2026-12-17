@@ -1,19 +1,22 @@
-import {
-  createAnalysis,
-  startAnalysisRun,
-  updateAnalysis,
-} from "@/features/Project/api/project.api";
+import { createAnalysis, deleteAsset, updateAnalysis, uploadAssets } from "@/features/Project/api/project.api";
 import type {
+  AiCostEstimate,
   AnalysisRunResults,
+  AssetKind,
   CreatePropertyAnalysisPayload,
+  FitScoreResult,
   PropertyAnalysisDto,
+  PropertyAssetDto,
+  RenderingsDto,
 } from "@/features/Project/types/project.types";
 import { api } from "@/lib/api-client";
+import { formatUsdRange, formatUsdShort } from "@/lib/format";
 import type {
   AnalysisFormData,
   ConceptCardData,
   SystemAnswers,
   SystemKey,
+  UploadedAsset,
 } from "../types/analysis.types";
 import { CONCEPT_CATALOG, SYSTEMS } from "./analysis.options";
 
@@ -113,9 +116,6 @@ function systemNotes(form: AnalysisFormData) {
   const notes = [
     hvac.tonnage.trim() && `HVAC tonnage of existing unit(s): ${hvac.tonnage.trim()}.`,
     form.systems.plumbing.responsibility && `Plumbing responsibility: ${form.systems.plumbing.responsibility}.`,
-    form.mainPhotos.length + form.additionalPhotos.length > 0 &&
-      `${form.mainPhotos.length + form.additionalPhotos.length} property photo(s) provided.`,
-    form.floorPlans.length > 0 && `Architectural floor plan provided (${form.floorPlans[0].name}).`,
   ].filter(Boolean);
   return notes.length ? `${SYSTEM_NOTES_MARKER} ${notes.join(" ")}` : "";
 }
@@ -236,7 +236,11 @@ export function fromAnalysisDto(dto: PropertyAnalysisDto): AnalysisFormData {
   hvac.existing_units = Number.isFinite(units) && units > 0 ? `${units} Unit${units === 1 ? "" : "s"}` : "";
   hvac.additional_capacity = str(systems.hvac?.additional_capacity_required);
 
-  const [instructions] = str(prefs.ai_instructions).split(SYSTEM_NOTES_MARKER);
+  // Two answers have no field of their own in the API, so they travel as notes.
+  const [instructions, notes = ""] = str(prefs.ai_instructions).split(SYSTEM_NOTES_MARKER);
+  hvac.tonnage = notes.match(/HVAC tonnage of existing unit\(s\): (.+?)\.(?:\s|$)/)?.[1] ?? "";
+  const plumbing = system("plumbing", "requires_additional_plumbing");
+  plumbing.responsibility = notes.match(/Plumbing responsibility: (.+?)\.(?:\s|$)/)?.[1] ?? "";
 
   return {
     ...form,
@@ -251,7 +255,7 @@ export function fromAnalysisDto(dto: PropertyAnalysisDto): AnalysisFormData {
     signage: str(space.signage_availability),
     zoning: str(space.zoning_permitted_use),
     systems: {
-      plumbing: system("plumbing", "requires_additional_plumbing"),
+      plumbing,
       hvac,
       electrical: system("electrical", "preferred_upgrade"),
       fire_protection: fire,
@@ -270,7 +274,43 @@ export function fromAnalysisDto(dto: PropertyAnalysisDto): AnalysisFormData {
     tenantQuality: str(prefs.preferred_tenant_quality),
     businessCategories: str(prefs.business_categories),
     aiInstructions: instructions.trim(),
+    ...assetsToForm(dto.assets),
   };
+}
+
+// ─── Photos & floor plans ───
+
+const ASSET_FIELDS = {
+  main_photo: "mainPhotos",
+  additional_photo: "additionalPhotos",
+  floor_plan: "floorPlans",
+} as const satisfies Record<AssetKind, keyof AnalysisFormData>;
+const ASSET_KINDS = Object.keys(ASSET_FIELDS) as AssetKind[];
+
+export function assetsToForm(assets: PropertyAssetDto[] = []) {
+  const of = (kind: AssetKind): UploadedAsset[] =>
+    assets
+      .filter((asset) => asset.kind === kind)
+      .map(({ _id, name, size, url }) => ({ id: _id, name, size, url }));
+  return {
+    mainPhotos: of("main_photo"),
+    additionalPhotos: of("additional_photo"),
+    floorPlans: of("floor_plan"),
+  };
+}
+
+/** Makes the stored files match the form: drops removed ones, then uploads the new ones. */
+export async function syncAssets(form: AnalysisFormData, analysis: PropertyAnalysisDto) {
+  const kept = new Set(ASSET_KINDS.flatMap((kind) => form[ASSET_FIELDS[kind]].map((asset) => asset.id)));
+  let assets = analysis.assets ?? [];
+  for (const asset of assets.filter((item) => !kept.has(item._id))) {
+    assets = await deleteAsset(analysis._id, asset._id);
+  }
+  for (const kind of ASSET_KINDS) {
+    const files = form[ASSET_FIELDS[kind]].flatMap((asset) => asset.file ?? []);
+    if (files.length) assets = await uploadAssets(analysis._id, kind, files);
+  }
+  return { ...analysis, assets };
 }
 
 /** Create the draft the first time, then keep patching the same record. */
@@ -284,39 +324,10 @@ export async function saveDraft(
   return analysisId ? updateAnalysis(analysisId, payload) : createAnalysis(payload);
 }
 
-/**
- * 1. POST|PATCH /property-analyses – store the property
- * 2. POST /ai/analysis/run         – start the async AI job (poll GET /ai/runs/:id)
- * 3. PATCH /property-analyses      – mark it in progress
- */
-export async function submitAnalysis(
-  form: AnalysisFormData,
-  userId: string,
-  analysisId: string | null,
-) {
-  const analysis = await saveDraft(form, userId, analysisId);
-  const run = await startAnalysisRun(analysis._id);
-  await updateAnalysis(analysis._id, { status: "in_progress" }).catch(() => undefined);
-  return { analysis, run };
-}
-
 // ─── Single-concept AI calls (Generate Another Concept) ───
 
-interface FitResult {
-  concept_id?: string;
-  overall_score?: number;
-  subscores?: Record<string, number>;
-  strengths?: string[];
-  weaknesses?: string[];
-  risks?: string[];
-  reasons?: string[];
-}
-
-interface CostResult {
-  concept_id?: string;
-  low_usd?: number;
-  high_usd?: number;
-}
+type FitResult = Partial<FitScoreResult>;
+type CostResult = Partial<AiCostEstimate>;
 
 interface ModuleRun<T> {
   status: string;
@@ -336,9 +347,6 @@ export function runCostEstimate(propertyAnalysisId: string, conceptId: string) {
 
 // ─── AI results -> concept cards ───
 
-const usdK = (value: number) =>
-  value >= 1_000_000 ? `$${(value / 1_000_000).toFixed(1)}M` : `$${Math.round(value / 1000)}K`;
-
 function demandLabel(score?: number) {
   if (score === undefined) return "—";
   if (score >= 80) return "Very High";
@@ -346,14 +354,6 @@ function demandLabel(score?: number) {
   if (score >= 50) return "Moderate to High";
   if (score >= 35) return "Moderate";
   return "Low";
-}
-
-export function conceptImage(conceptId: string) {
-  const id = conceptId.toLowerCase();
-  if (/(fitness|spa|salon|nail|therapy|chiro|gym|yoga|pilates)/.test(id)) return "/assets/images/project-fitness.png";
-  if (/(medical|dental|clinic|vet|pharmacy|health)/.test(id)) return "/assets/images/project-reception.png";
-  if (/(restaurant|bar|pizza|bakery|coffee|cafe|brew|food)/.test(id)) return "/assets/images/project-restaurant.png";
-  return "/assets/images/taproom-interior.png";
 }
 
 export function conceptName(conceptId: string) {
@@ -371,24 +371,26 @@ interface CardInputs {
   fit?: FitResult | null;
   cost?: CostResult | null;
   competitorCount?: number;
+  imageUrl?: string | null;
 }
 
 export function buildConceptCard(input: CardInputs, form: AnalysisFormData): ConceptCardData {
   const { fit, cost } = input;
   const sqft = toNumber(form.squareFootage) ?? 0;
-  const tiTotal = (toNumber(form.tiAllowance) ?? 0) * sqft;
   const demand = fit?.subscores?.demographic_match;
   const physical = fit?.subscores?.physical_fit;
 
   let buildOut = "Estimate in workspace";
   let netInvestment = "Estimate in workspace";
   if (cost?.low_usd !== undefined && cost?.high_usd !== undefined) {
-    const range = `${usdK(cost.low_usd)}–${usdK(cost.high_usd)}`;
-    buildOut = sqft
-      ? `$${Math.round(cost.low_usd / sqft)} - $${Math.round(cost.high_usd / sqft)} / SF (${range})`
-      : range;
-    const net = Math.max(cost.low_usd - tiTotal, 0);
-    netInvestment = tiTotal > 0 ? `${usdK(net)} (Net after ${usdK(tiTotal)} TI)` : usdK(net);
+    // low/high already have the TI allowance and landlord work taken off; base_* do not.
+    const low = cost.base_low_usd ?? cost.low_usd;
+    const high = cost.base_high_usd ?? cost.high_usd;
+    const range = formatUsdRange(low, high);
+    buildOut = sqft ? `$${Math.round(low / sqft)} - $${Math.round(high / sqft)} / SF (${range})` : range;
+    const net = formatUsdRange(cost.low_usd, cost.high_usd);
+    const credits = cost.credits_usd ?? 0;
+    netInvestment = credits > 0 ? `${net} (Net after ${formatUsdShort(credits)} credits)` : net;
   }
 
   const competitors =
@@ -405,24 +407,25 @@ export function buildConceptCard(input: CardInputs, form: AnalysisFormData): Con
     netInvestment,
     strength: fit?.strengths?.[0] || fit?.reasons?.[0] || "—",
     risk: fit?.risks?.[0] || fit?.weaknesses?.[0] || "—",
-    imageUrl: conceptImage(input.conceptId),
+    imageUrl: input.imageUrl ?? null,
   };
 }
+
+/** Newest rendering of a concept, if one exists. */
+export const renderedImage = (renderings: RenderingsDto | undefined, conceptId: string) =>
+  renderings?.concepts.find((c) => c.conceptId === conceptId)?.visualizations[0]?.images[0]?.url ?? null;
 
 /** Top 3 concepts from a finished `analysis_run`. Cost is only priced for the lead concept. */
 export function conceptCardsFromResults(
   results: AnalysisRunResults | null | undefined,
   form: AnalysisFormData,
+  renderings?: RenderingsDto,
 ): ConceptCardData[] {
-  const concepts = (results?.concepts ?? []) as Array<{
-    concept_id: string;
-    name: string;
-    score: number;
-    rationale?: string | null;
-    fit?: FitResult;
-  }>;
-  const cost = results?.cost as CostResult | undefined;
-  const competitors = (results?.market as { competitors?: unknown[] } | undefined)?.competitors;
+  const concepts = results?.concepts ?? [];
+  const cost = results?.cost;
+  const market = results?.market as
+    | { competitors?: unknown[]; competitor_concept_id?: string | null }
+    | undefined;
 
   return concepts.slice(0, 3).map((c) =>
     buildConceptCard(
@@ -433,7 +436,10 @@ export function conceptCardsFromResults(
         rationale: c.rationale,
         fit: c.fit,
         cost: cost?.concept_id === c.concept_id ? cost : null,
-        competitorCount: competitors?.length,
+        // The search covers the businesses that compete with one concept, the lead one.
+        competitorCount:
+          market?.competitor_concept_id === c.concept_id ? market.competitors?.length : undefined,
+        imageUrl: renderedImage(renderings, c.concept_id),
       },
       form,
     ),

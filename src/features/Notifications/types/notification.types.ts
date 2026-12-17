@@ -3,6 +3,7 @@ export type NotificationType =
   | "RENDERINGS_READY"
   | "AI_RUN_FAILED"
   | "CREDITS_ADDED"
+  | "LOW_CREDIT"
   | "TICKET_REPLY"
   | "TICKET_STATUS"
   | "NEW_TICKET"

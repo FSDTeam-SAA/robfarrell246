@@ -22,7 +22,7 @@ function VerifyEmailContent() {
   } = useVerifyEmail();
 
   return (
-    <div className="w-full max-w-[640px] p-6 sm:p-10 md:p-12 bg-bg-surface rounded-lg outline outline-2 outline-offset-[-2px] outline-text-disabled flex flex-col justify-center items-center gap-8 shadow-xl overflow-hidden my-8">
+    <div className="w-full max-w-[800px] p-6 sm:p-12 bg-bg-surface rounded-lg outline outline-2 outline-offset-[-2px] outline-text-disabled flex flex-col justify-center items-center gap-8 shadow-xl overflow-hidden my-8">
       {/* Top Left Go Back Button matching Figma */}
       <div className="self-stretch inline-flex justify-start items-center gap-2">
         <button
@@ -43,20 +43,20 @@ function VerifyEmailContent() {
       </div>
 
       {/* Brand Logo matching Figma Header */}
-      <div className="w-full max-w-sm flex items-center justify-center py-1">
+      <div className="w-full flex items-center justify-center py-1">
         <Image
           src="/assets/images/logo.png"
           alt="Vision Before Lease"
-          width={280}
-          height={55}
+          width={412}
+          height={81}
           priority
-          className="h-auto w-[240px] sm:w-[280px]"
+          className="h-auto w-[240px] sm:w-[412px]"
         />
       </div>
 
       {/* Title & Email Notice */}
       <div className="self-stretch flex flex-col justify-start items-center gap-3">
-        <h1 className="self-stretch text-center text-text-primary text-2xl font-semibold font-['Montserrat'] tracking-wide">
+        <h1 className="self-stretch text-center text-text-primary text-2xl font-semibold font-['Montserrat']">
           VERIFY YOUR EMAIL
         </h1>
         <div className="self-stretch text-center">

@@ -72,7 +72,7 @@ export function useProjects() {
     isError: analysesQuery.isError,
     error: analysesQuery.error as Error | null,
     refetch: analysesQuery.refetch,
-    deleteProject: (id: string) => deleteMutation.mutate(id),
+    deleteProject: deleteMutation.mutate,
     isDeleting: deleteMutation.isPending,
     searchQuery,
     setSearchQuery,

@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  images: {
+    // Photos, renderings and logos are stored there.
+    remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }],
+  },
   turbopack: {
     rules: {
       "*.css": {

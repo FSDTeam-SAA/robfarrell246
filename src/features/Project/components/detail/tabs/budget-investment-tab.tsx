@@ -1,141 +1,225 @@
 import { TriangleAlert } from "lucide-react";
 
+import { DataNotConnected } from "@/components/shared/data-not-connected";
+import { formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { ProjectActions } from "../../../hooks/use-project-detail";
+import { budgetOf, perSqft, type Workspace, type WorkspaceConcept } from "../../../api/workspace.mappers";
+import { AnalysisCard, AnalysisCardHeader, DataGrid, HeaderTotal, StatusBadge } from "../analysis-ui";
+import { EstimatePrompt } from "../estimate-prompt";
 
-import {
-  budgetDisclaimer,
-  budgetEstimates,
-  budgetHeader,
-  budgetNotice,
-  budgetRows,
-  budgetSources,
-  budgetSummary,
-  type BudgetSource,
-} from "@/features/Project/api/budget-investment.data";
-import { AnalysisCard, BadgeTone, StatusBadge } from "../analysis-ui";
-
-const sourceTone: Record<BudgetSource, BadgeTone> = {
-  "Estimated / Assumed": "warning",
-  "Third-Party Data": "success",
-  "User Provided": "info",
-};
-
-const sourceCardStyles = {
+const sourceStyles = {
   brand: { box: "border-[#3B82F6] bg-[#EFF6FF]", title: "text-[#2563EB]", badge: "bg-[#2563EB]/10 text-[#2563EB]" },
   success: { box: "border-[#16A34A] bg-[#F0FDF4]", title: "text-[#15803D]", badge: "bg-[#16A34A]/10 text-[#16A34A]" },
   warning: { box: "border-[#F59E0B] bg-[#FFFBEB]", title: "text-[#D97706]", badge: "bg-[#D97706]/10 text-[#D97706]" },
 } as const;
 
-const BudgetInvestmentTab = () => (
-  <AnalysisCard>
-    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#DDDDDE] p-4">
-      <div className="min-w-0 flex-1">
-        <h3 className="text-[16px] font-bold leading-tight text-[#0F172A]">{budgetHeader.title}</h3>
-        <p className="mt-2 text-[13px] text-[#475569]">{budgetHeader.description}</p>
-      </div>
-      <div className="flex flex-col gap-2">
-        <p className="text-[13px] text-[#475569]">{budgetHeader.totalLabel}</p>
-        <p className="text-[16px] font-bold text-[#0F172A]">{budgetHeader.total}</p>
-      </div>
-    </header>
+export const BUDGET_DISCLAIMER =
+  "* Disclaimer: Conceptual feasibility estimates provided for underwriting and spatial planning purposes. Final costs subject to contractor bids and stamped engineering plans.";
 
-    <div className="flex flex-col gap-4 p-4">
-      <div role="note" className="flex flex-col gap-3 rounded-[8px] border border-[#F59E0B] bg-[#FFFBEB] p-3">
-        <div className="flex items-center gap-2">
-          <TriangleAlert className="size-4 shrink-0 text-[#F59E0B]" aria-hidden />
-          <p className="text-[13px] font-semibold text-[#F59E0B]">{budgetNotice.title}</p>
+export function BudgetInvestmentTab({
+  workspace,
+  concept,
+  actions,
+}: {
+  workspace: Workspace;
+  concept: WorkspaceConcept;
+  actions?: ProjectActions;
+}) {
+  const budget = budgetOf(concept, workspace);
+  const { sqft, lease } = workspace;
+  const sf = sqft ? `${sqft.toLocaleString("en-US")} SF ` : "";
+  const description = `Build-out cost range for a ${sf}${concept.name} conversion${workspace.city ? ` in ${workspace.city}` : ""}.`;
+
+  if (!budget) {
+    return (
+      <AnalysisCard>
+        <AnalysisCardHeader title="CapEx Build-Out Model" description={description} />
+        <div className="p-5">
+          <EstimatePrompt
+            text={`The analysis prices its top concept only. ${concept.name} has no cost estimate yet.`}
+            action="Estimate Cost"
+            busyLabel="Estimating..."
+            onClick={actions && (() => actions.estimateCost(concept.conceptId))}
+            isBusy={actions?.isEstimating}
+          />
         </div>
-        <p className="text-[12px] leading-snug text-[#64748B]">{budgetNotice.body}</p>
-      </div>
+      </AnalysisCard>
+    );
+  }
 
-      <div className="grid gap-3 md:grid-cols-3">
-        {budgetSources.map((s) => {
-          const st = sourceCardStyles[s.tone];
-          return (
-            <article
-              key={s.title}
-              className={cn("flex flex-col gap-2.5 rounded-[8px] border p-3 backdrop-blur-[10px]", st.box)}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h4 className={cn("text-[13px] font-medium", st.title)}>{s.title}</h4>
-                <span className={cn("whitespace-nowrap rounded-[6px] px-2 py-0.5 text-[11px] font-medium", st.badge)}>
-                  {s.badge}
-                </span>
-              </div>
-              <p className="text-[19px] font-bold text-[#0F172A]">{s.value}</p>
-              <p className="text-[13px] text-[#475569]">{s.description}</p>
-            </article>
-          );
-        })}
-      </div>
+  const { gross, credits, creditParts, net, conditionMultiplier } = budget;
+  const sources = [
+    {
+      title: "1. User Provided",
+      badge: "Property Form",
+      value: sqft ? `${sqft.toLocaleString("en-US")} SF` : "—",
+      text: [
+        workspace.condition && `${workspace.condition} condition`,
+        lease.tiPsf && `TI $${lease.tiPsf}/SF`,
+        lease.landlordWork && `${formatUsd(lease.landlordWork)} landlord work`,
+      ]
+        .filter(Boolean)
+        .join(", "),
+      tone: "brand",
+    },
+    {
+      title: "2. Concept Cost Profile",
+      badge: "Cost Model",
+      value: sqft ? `${perSqft(gross.low, sqft)} - ${perSqft(gross.high, sqft)}` : "—",
+      text: "Typical build-out cost of this concept, after the condition multiplier.",
+      tone: "success",
+    },
+    {
+      title: "3. Estimated / Assumed",
+      badge: "Multiplier",
+      value: conditionMultiplier ? `${conditionMultiplier}x` : "—",
+      text: "Condition multiplier. Unverified systems still need a contractor walkthrough.",
+      tone: "warning",
+    },
+  ] as const;
 
-      <div className="grid gap-3 md:grid-cols-3">
-        {budgetEstimates.map((e) => (
-          <div
-            key={e.label}
-            className="flex flex-col gap-2.5 rounded-[8px] border border-[#CBD5E1] bg-white/80 p-3 backdrop-blur-[10px]"
-          >
-            <p className="text-[13px] text-[#475569]">{e.label}</p>
-            <p className="text-[19px] font-bold text-[#0F172A]">{e.value}</p>
-          </div>
-        ))}
-      </div>
-    </div>
+  const estimates = [
+    { label: "Low Estimate", value: gross.low },
+    { label: "Expected Baseline (midpoint)", value: gross.expected },
+    { label: "High Estimate", value: gross.high },
+  ];
 
-    <div className="p-4 pt-0">
-      <div className="overflow-x-auto rounded-[8px] border border-[#E2E8F0] bg-white">
-        <table className="w-full min-w-[960px] border-collapse text-[12px]">
-          <thead>
-            <tr className="border-b border-[#DDDDDE] bg-[#E2E8F0] text-[#252832]">
-              <th scope="col" className="w-[22%] px-4 py-3 text-left font-normal">Cost Category</th>
-              <th scope="col" className="px-3 py-3 text-center font-normal">Data Source</th>
-              <th scope="col" className="px-3 py-3 text-center font-normal">Low</th>
-              <th scope="col" className="px-3 py-3 text-center font-normal">Expected</th>
-              <th scope="col" className="px-3 py-3 text-center font-normal">High</th>
-              <th scope="col" className="w-[32%] px-3 py-3 text-left font-normal">Scope &amp; Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {budgetRows.map((r) => (
-              <tr key={r.category} className="border-b border-[#DDDDDE] transition-colors last:border-b-0 hover:bg-[#F1F5F9]/70">
-                <th scope="row" className="px-4 py-3.5 text-left font-normal text-[#0F172A]">{r.category}</th>
-                <td className="px-3 py-3.5 text-center">
-                  <StatusBadge tone={sourceTone[r.source]}>{r.source}</StatusBadge>
-                </td>
-                <td className="px-3 py-3.5 text-center text-[#64748B]">{r.low}</td>
-                <td className="px-3 py-3.5 text-center text-black">{r.expected}</td>
-                <td className="px-3 py-3.5 text-center text-[#64748B]">{r.high}</td>
-                <td className="px-3 py-3.5 text-[#64748B]">{r.notes}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+  return (
+    <AnalysisCard>
+      <AnalysisCardHeader title="CapEx Build-Out Model" description={description}>
+        <HeaderTotal label="Expected Total:" value={formatUsd(gross.expected)} />
+      </AnalysisCardHeader>
 
-    <div className="p-4 pt-0">
-      <section className="flex flex-col gap-3 rounded-[8px] bg-[#F1F5F9] p-3">
-        <h4 className="text-[16px] font-bold text-[#0F172A]">{budgetSummary.title}</h4>
-        <dl className="flex flex-col gap-2 py-2 text-[14px] text-[#475569]">
-          {budgetSummary.lines.map((l) => (
-            <div key={l.label} className="flex items-center justify-between gap-3">
-              <dt>{l.label}</dt>
-              <dd className="whitespace-nowrap">{l.value}</dd>
+      <div className="flex flex-col gap-5 p-5">
+        <div role="note" className="flex flex-col gap-3 rounded-[8px] border border-[#F59E0B] bg-[#FFFBEB] p-4">
+          <p className="flex items-center gap-2 text-[16px] font-semibold text-[#F59E0B]">
+            <TriangleAlert className="size-5 shrink-0" aria-hidden />
+            FEASIBILITY BUDGET MODEL — NOT A VERIFIED CONTRACTOR QUOTE
+          </p>
+          <p className="text-[14px] leading-snug text-[#64748B]">
+            This budget is a conceptual model made from the property form and cost benchmarks. It gives early guidance for
+            underwriting and lease negotiation, and must be checked by contractor walkthroughs, structural surveys and
+            stamped MEP plans before a lease is signed.
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          {sources.map((source) => {
+            const style = sourceStyles[source.tone];
+            return (
+              <article key={source.title} className={cn("flex flex-col gap-3 rounded-[8px] border p-4", style.box)}>
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className={cn("text-[16px] font-medium", style.title)}>{source.title}</h4>
+                  <span className={cn("whitespace-nowrap rounded-[6px] px-2 py-0.5 text-[12px] font-medium", style.badge)}>
+                    {source.badge}
+                  </span>
+                </div>
+                <p className="text-[24px] font-bold leading-tight text-[#0F172A]">{source.value}</p>
+                <p className="text-[16px] leading-snug text-[#475569]">{source.text}</p>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          {estimates.map((item) => (
+            <div key={item.label} className="flex flex-col gap-3 rounded-[8px] border border-[#CBD5E1] bg-white/80 p-4">
+              <p className="text-[16px] text-[#475569]">
+                {item.label}
+                {sqft && ` (${perSqft(item.value, sqft)})`}
+              </p>
+              <p className="text-[24px] font-bold leading-tight text-[#0F172A]">{formatUsd(item.value)}</p>
             </div>
           ))}
-          <div className="my-1 h-px w-full bg-[#CBD5E1]" />
-          <div className="flex items-center justify-between gap-3 font-semibold">
-            <dt>{budgetSummary.netLabel}</dt>
-            <dd className="whitespace-nowrap">{budgetSummary.net}</dd>
-          </div>
-        </dl>
-      </section>
-    </div>
+        </div>
 
-    <footer className="flex justify-center p-4 pt-2">
-      <p className="max-w-[750px] text-center text-[13px] text-[#64748B]">{budgetDisclaimer}</p>
-    </footer>
-  </AnalysisCard>
-);
+        <DataGrid
+          head={["Cost Category", "Data Source", "Low", "Expected", "High", "Scope & Notes"]}
+          minWidth={960}
+          align={["left", "center", "center", "center", "center", "left"]}
+        >
+          <tr>
+            <td className="text-[#0F172A]">Total Build-Out</td>
+            <td className="text-center">
+              <StatusBadge tone="warning">Estimated / Assumed</StatusBadge>
+            </td>
+            <td className="text-center text-[#64748B]">{formatUsd(gross.low)}</td>
+            <td className="text-center text-black">{formatUsd(gross.expected)}</td>
+            <td className="text-center text-[#64748B]">{formatUsd(gross.high)}</td>
+            <td className="text-[#64748B]">{budget.drivers.slice(0, 2).join("; ") || "Concept cost profile"}</td>
+          </tr>
+          <tr>
+            <td className="text-[#0F172A]">Landlord TI &amp; Work Credits</td>
+            <td className="text-center">
+              <StatusBadge tone="info">User Provided</StatusBadge>
+            </td>
+            {[0, 1, 2].map((column) => (
+              <td key={column} className={cn("text-center", column === 1 ? "text-black" : "text-[#64748B]")}>
+                -{formatUsd(credits)}
+              </td>
+            ))}
+            <td className="text-[#64748B]">From the lease terms in the property form</td>
+          </tr>
+          <tr>
+            <td colSpan={6}>
+              <DataNotConnected>
+                The line-by-line budget (demolition, framing, HVAC, plumbing, permits and so on) needs a contractor cost
+                database.
+              </DataNotConnected>
+            </td>
+          </tr>
+        </DataGrid>
 
-export default BudgetInvestmentTab;
+        <section className="flex flex-col gap-4 rounded-[8px] bg-[#F1F5F9] p-4">
+          <h4 className="text-[20px] font-bold text-[#0F172A]">Net Tenant Out-of-Pocket Investment Summary</h4>
+          <NetSummary workspace={workspace} gross={gross.expected} credits={credits} parts={creditParts} net={net.expected} />
+        </section>
+
+        {workspace.narrative.cost && concept.rank === 1 && (
+          <p className="text-[14px] leading-relaxed text-[#475569]">{workspace.narrative.cost}</p>
+        )}
+        <p className="mx-auto max-w-[920px] text-center text-[16px] text-[#64748B]">{BUDGET_DISCLAIMER}</p>
+      </div>
+    </AnalysisCard>
+  );
+}
+
+function NetSummary({
+  workspace: { sqft, lease },
+  gross,
+  credits,
+  parts,
+  net,
+}: {
+  workspace: Workspace;
+  gross: number;
+  credits: number;
+  parts: { ti: number; landlordWork: number } | null;
+  net: number;
+}) {
+  const sf = sqft?.toLocaleString("en-US");
+  const lines = [
+    { label: `Expected Construction Subtotal${sf ? ` (${sf} SF)` : ""}:`, value: formatUsd(gross) },
+    ...(parts
+      ? [
+          { label: `Less: Landlord TI Allowance${lease.tiPsf ? ` ($${lease.tiPsf}/SF × ${sf} SF)` : ""}:`, value: `-${formatUsd(parts.ti)}` },
+          { label: "Less: Landlord Lump-Sum Work Contribution:", value: `-${formatUsd(parts.landlordWork)}` },
+        ]
+      : [{ label: "Less: Landlord Credits:", value: `-${formatUsd(credits)}` }]),
+  ];
+  return (
+    <dl className="flex flex-col gap-2 text-[16px] text-[#475569] md:text-[18px]">
+      {lines.map((line) => (
+        <div key={line.label} className="flex items-center justify-between gap-3">
+          <dt>{line.label}</dt>
+          <dd className="whitespace-nowrap">{line.value}</dd>
+        </div>
+      ))}
+      <div className="flex items-center justify-between gap-3 border-t border-[#CBD5E1] pt-2 font-semibold">
+        <dt>Net Estimated Tenant Investment:</dt>
+        <dd className="whitespace-nowrap">{formatUsd(net)}</dd>
+      </div>
+    </dl>
+  );
+}

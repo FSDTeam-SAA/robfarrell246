@@ -1,20 +1,13 @@
+export type MetricTone = "blue" | "green" | "amber";
+
 export interface DashboardMetric {
   title: string;
   value: string;
   tag: string;
-  tagVariant: "indigo" | "green" | "amber";
+  icon: string;
+  tone: MetricTone;
+  /** Real history behind the number, oldest first. */
+  trend: number[];
   subtitle?: string;
-  linkText?: string;
-  iconName: string;
-  iconColor: "blue" | "green" | "amber";
-  sparklineColor: "blue" | "green" | "amber";
-}
-
-export interface RecentActivityItem {
-  id: string;
-  title: string;
-  subtitle: string;
-  timeAgo: string;
-  badge: string;
-  badgeType: "analysis" | "report" | "tenant";
+  link?: { label: string; href: string };
 }

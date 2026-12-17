@@ -32,14 +32,8 @@ function AnalysisWizard() {
     [setForm],
   );
 
-  const market = w.run?.results?.market as { location?: { lat?: number; lng?: number } } | undefined;
-  const geo =
-    market?.location?.lat !== undefined && market?.location?.lng !== undefined
-      ? { lat: market.location.lat, lng: market.location.lng }
-      : null;
-
-  const openWorkspace = () => {
-    if (w.analysisId) router.push(`/Project/${w.analysisId}`);
+  const openWorkspace = (conceptId?: string) => {
+    if (w.analysisId) router.push(`/Project/${w.analysisId}${conceptId ? `?concept=${conceptId}` : ""}`);
   };
 
   if (w.isLoadingDraft) {
@@ -64,7 +58,7 @@ function AnalysisWizard() {
         continueDisabled={w.step === 7 && !w.runFinished}
       />
 
-      {w.step === 1 && <PropertyInfoStep form={w.form} update={update} geo={geo} />}
+      {w.step === 1 && <PropertyInfoStep form={w.form} update={update} />}
       {w.step === 2 && (
         <SpaceConditionStep
           form={w.form}
@@ -92,8 +86,11 @@ function AnalysisWizard() {
           run={w.run}
           finished={w.runFinished}
           failed={w.runFailed}
+          partial={w.runPartial}
           errors={w.runErrors}
           onRetry={w.retryRun}
+          onEdit={() => w.goTo(1)}
+          onContinue={w.next}
           isRetrying={w.isStartingRun}
         />
       )}
@@ -105,6 +102,8 @@ function AnalysisWizard() {
           onGenerate={w.generateConcept}
           isGenerating={w.isGeneratingConcept}
           creditBalance={w.creditBalance}
+          isRendering={w.isRendering}
+          hasMainPhoto={w.hasMainPhoto}
         />
       )}
     </section>

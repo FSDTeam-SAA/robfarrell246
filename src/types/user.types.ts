@@ -23,4 +23,14 @@ export interface UserProfile {
   language?: string;
   isVerified?: boolean;
   address?: UserAddress;
+  companyLogo?: string;
+  /** When the password was last changed; null for accounts that never changed it. */
+  passwordChangedAt?: string | null;
+  notificationPreferences?: NotificationPreferences;
+}
+
+export interface NotificationPreferences {
+  analysisCompleted: boolean;
+  lowCredit: boolean;
+  billing: boolean;
 }

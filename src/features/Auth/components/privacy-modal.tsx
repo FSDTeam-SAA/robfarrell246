@@ -50,7 +50,7 @@ export function PrivacyModal({
           </h2>
 
           <div className="w-full max-w-[884px] text-text-secondary text-sm font-normal font-['Montserrat']">
-            Understand how account, property, usage, and uploaded information will be handled within VisionItForMe.
+            Understand how account, property, usage, and uploaded information will be handled within VisionBeforeLease.
           </div>
 
           {/* Legal Placeholder Banner matching Figma */}

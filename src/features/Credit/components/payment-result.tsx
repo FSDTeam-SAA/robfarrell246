@@ -1,59 +1,102 @@
 "use client";
 
-import React, { useEffect } from "react";
-import Link from "next/link";
-import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, XCircle } from "lucide-react";
-import { queryKeys } from "@/lib/query-keys";
-import { useCreditBalance } from "@/hooks/use-profile";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, Check, X } from "lucide-react";
 
-/** Landing page for Stripe's success_url / cancel_url. */
+import { TopUpFrame, TopUpProcessing } from "@/components/modals/top-up-credits-modal";
+import { queryKeys } from "@/lib/query-keys";
+import { cn } from "@/lib/utils";
+import { fetchCreditLedger } from "../api/credit.api";
+import { CreditView } from "./credit-view";
+
+/** The webhook usually lands within seconds; stop asking after this long. */
+const WAIT_MS = 30_000;
+/** A purchase confirmed this shortly before the page opened is the one just paid for. */
+const RECENT_MS = 10 * 60_000;
+
+/** Landing page for Stripe's success_url / cancel_url: the wallet with the result on top. */
 export function PaymentResult({ status }: { status: "success" | "cancel" }) {
+  const router = useRouter();
   const queryClient = useQueryClient();
-  const { creditBalance } = useCreditBalance();
+  const [openedAt] = useState(() => Date.now());
+  const [hasTimedOut, setHasTimedOut] = useState(false);
   const isSuccess = status === "success";
 
-  // Credits are added by the Stripe webhook; poll briefly until they land.
+  const ledger = useQuery({
+    queryKey: queryKeys.paymentCheck,
+    queryFn: () => fetchCreditLedger(1, 10),
+    enabled: isSuccess && !hasTimedOut,
+    refetchInterval: (query) => (recentPurchase(query.state.data, openedAt) ? false : 2500),
+    staleTime: 0,
+  });
+  const purchase = recentPurchase(ledger.data, openedAt);
+
   useEffect(() => {
     if (!isSuccess) return;
-    let attempts = 0;
-    const refresh = () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.profile });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.creditUsageAll });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.notificationsAll });
-    };
-    refresh();
-    const timer = setInterval(() => {
-      attempts += 1;
-      refresh();
-      if (attempts >= 5) clearInterval(timer);
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [isSuccess, queryClient]);
+    const timer = setTimeout(() => setHasTimedOut(true), WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [isSuccess]);
+
+  useEffect(() => {
+    if (!purchase?._id) return;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.creditUsageAll });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.notificationsAll });
+  }, [purchase?._id, queryClient]);
+
+  const leave = () => router.replace("/Credit");
 
   return (
-    <div className="mx-auto mt-16 flex w-full max-w-[520px] flex-col items-center gap-6 rounded-lg border border-neutral-200 bg-white p-10 text-center shadow-xs">
-      {isSuccess ? (
-        <CheckCircle2 className="size-16 text-emerald-500" />
+    <>
+      <CreditView />
+      {isSuccess && !purchase && !hasTimedOut ? (
+        <TopUpFrame isOpen onClose={leave}>
+          <TopUpProcessing title="Confirming Your Payment" text="Adding the credits to your wallet..." />
+        </TopUpFrame>
       ) : (
-        <XCircle className="size-16 text-red-500" />
+        <TopUpFrame isOpen onClose={leave}>
+          <div className="flex flex-col items-center gap-3 px-4 pb-10 pt-8 text-center">
+            <span
+              className={cn(
+                "mb-8 flex h-[120px] w-[120px] items-center justify-center rounded-full",
+                isSuccess ? "bg-[#F0FDF4] text-[#16A34A]" : "bg-[#FEF2F2] text-[#DC2626]",
+              )}
+            >
+              {isSuccess ? (
+                <Check className="h-14 w-14" strokeWidth={3} aria-hidden="true" />
+              ) : (
+                <X className="h-14 w-14" strokeWidth={3} aria-hidden="true" />
+              )}
+            </span>
+            <p className="text-[24px] font-bold leading-[1.22] text-[#0F172A]">
+              {purchase ? "Payment Successful!" : isSuccess ? "Payment Received" : "Payment Cancelled"}
+            </p>
+            <p className="text-[14px] text-[#475569]">
+              {purchase
+                ? `${purchase.credits} Credits have been deposited to your wallet.`
+                : isSuccess
+                  ? "Your credits are not in the wallet yet. They can take a few minutes to arrive."
+                  : "No charge was made. You can top up your credits any time."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={leave}
+            className="flex h-[52px] cursor-pointer items-center justify-center gap-2.5 rounded-[2px] bg-[#2563EB] px-8 text-[16px] font-medium text-[#F8FAFC] transition hover:bg-[#1D4ED8]"
+          >
+            {isSuccess ? "Continue Working" : "Back to Credits"}
+            <ArrowRight className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </TopUpFrame>
       )}
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold font-['Montserrat'] text-text-primary">
-          {isSuccess ? "Payment Successful!" : "Payment Cancelled"}
-        </h1>
-        <p className="text-sm font-['Montserrat'] text-text-secondary">
-          {isSuccess
-            ? `Your credits are being added to your wallet. Current balance: ${creditBalance} credits.`
-            : "No charge was made. You can top up your credits any time."}
-        </p>
-      </div>
-      <Link
-        href="/Credit"
-        className="rounded-xs bg-text-brand px-8 py-3.5 text-base font-medium font-['Montserrat'] text-bg-canvas transition hover:bg-blue-700"
-      >
-        {isSuccess ? "Back to Credits" : "Try again"}
-      </Link>
-    </div>
+    </>
+  );
+}
+
+function recentPurchase(data: Awaited<ReturnType<typeof fetchCreditLedger>> | undefined, openedAt: number) {
+  return data?.entries.find(
+    (entry) => entry.type === "purchase" && new Date(entry.date).getTime() > openedAt - RECENT_MS,
   );
 }

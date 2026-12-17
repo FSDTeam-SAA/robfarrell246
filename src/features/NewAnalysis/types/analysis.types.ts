@@ -21,9 +21,10 @@ export interface UploadedAsset {
   id: string;
   name: string;
   size: number;
-  /** Object URL for local preview */
+  /** Object URL while the file is only local, the stored URL once uploaded. */
   url: string;
-  type: string;
+  /** Present until the file has been uploaded. */
+  file?: File;
 }
 
 export interface AnalysisFormData {
@@ -77,5 +78,6 @@ export interface ConceptCardData {
   netInvestment: string;
   strength: string;
   risk: string;
-  imageUrl: string;
+  /** First AI rendering; null while none exists. */
+  imageUrl: string | null;
 }

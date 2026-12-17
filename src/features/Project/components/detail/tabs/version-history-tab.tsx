@@ -3,98 +3,93 @@
 import { useState } from "react";
 import { Clock } from "lucide-react";
 
-import { cn } from "@/lib/utils";
-import { AnalysisCard, StatusBadge } from "../analysis-ui";
-import {
-  versionColumns,
-  versionHistoryHeader,
-  versionRows,
-  versionSources,
-} from "@/features/Project/api/version-history.data";
+import { formatDate } from "@/lib/format";
+import type { ProjectVersion } from "../../../hooks/use-project-detail";
+import { AnalysisCard, AnalysisCardHeader, DataGrid, HeaderTotal, SegmentedControl, StatusBadge, type BadgeTone } from "../analysis-ui";
 
-const VersionHistoryTab = () => {
-  const [source, setSource] = useState<(typeof versionSources)[number]>(versionSources[0]);
+const FILTERS = ["All Versions", "Completed", "Running", "Failed"] as const;
+
+const STATUS: Record<ProjectVersion["status"], { filter: (typeof FILTERS)[number]; tone: BadgeTone }> = {
+  completed: { filter: "Completed", tone: "success" },
+  partial: { filter: "Completed", tone: "warning" },
+  pending: { filter: "Running", tone: "info" },
+  running: { filter: "Running", tone: "info" },
+  failed: { filter: "Failed", tone: "danger" },
+};
+
+export function VersionHistoryTab({
+  versions,
+  shownRunId,
+  onOpen,
+}: {
+  versions: ProjectVersion[];
+  shownRunId: string | null;
+  onOpen: (runId: string) => void;
+}) {
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All Versions");
+  const rows = versions.filter((run) => filter === "All Versions" || STATUS[run.status].filter === filter);
 
   return (
     <AnalysisCard>
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#DDDDDE] p-4">
-        <div className="min-w-0 flex-1">
-          <h3 className="text-[16px] font-bold leading-tight text-[#0F172A]">{versionHistoryHeader.title}</h3>
-          <p className="mt-2.5 text-[13px] text-[#475569]">{versionHistoryHeader.description}</p>
-        </div>
-        <div className="flex flex-col gap-2.5">
-          <p className="text-[13px] text-[#475569]">{versionHistoryHeader.totalLabel}</p>
-          <p className="text-[16px] font-bold text-[#0F172A]">{versionHistoryHeader.total}</p>
-        </div>
-      </header>
+      <AnalysisCardHeader
+        title="Analysis Version History"
+        description="Every analysis run of this property. Open an older version to see its results in all tabs."
+      >
+        <HeaderTotal label="Versions:" value={String(versions.length)} />
+      </AnalysisCardHeader>
 
-      <div className="p-4">
-        <div role="tablist" className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-[4px] border border-[#CBD5E1] bg-white p-1">
-          {versionSources.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="tab"
-              aria-selected={option === source}
-              onClick={() => setSource(option)}
-              className={cn(
-                "rounded-[4px] px-3 py-1.5 text-[12px] font-medium transition",
-                option === source
-                  ? "bg-[#2563EB] text-white shadow-[0_1px_1.5px_rgba(0,0,0,0.1)]"
-                  : "text-[#475569] hover:text-[#2563EB]",
-              )}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="px-4 pb-4">
-        <div className="overflow-x-auto rounded-[10px] border border-[#E2E8F0] bg-white">
-          <table className="w-full min-w-[900px] border-collapse text-[12px]">
-            <thead>
-              <tr className="bg-[#E2E8F0]">
-                {versionColumns.map((col, i) => (
-                  <th
-                    key={col}
-                    scope="col"
-                    className={cn("px-5 py-3.5 font-normal text-[#252832]", i === 0 ? "text-left" : "text-center")}
-                  >
-                    {col}
-                  </th>
-                ))}
+      <div className="flex flex-col gap-8 p-5">
+        <SegmentedControl options={FILTERS} value={filter} onChange={setFilter} className="self-start" />
+        <DataGrid head={["Version", "Date", "Top Concept", "Fit Score", "Credits Used", "Status", "Actions"]}>
+          {rows.map((run) => {
+            const status = STATUS[run.status];
+            return (
+              <tr key={run.runId}>
+                <td className="text-[#0F172A]">Analysis {run.version}</td>
+                <td>
+                  <span className="flex items-center justify-center gap-2 whitespace-nowrap text-[16px] text-[#252832]">
+                    <Clock className="size-4" aria-hidden />
+                    {formatDate(run.createdAt)}
+                  </span>
+                </td>
+                <td className="text-center text-[#0F172A]">{run.topConcept?.name ?? "—"}</td>
+                <td className="text-center font-medium text-[#15803D]">
+                  {typeof run.fitScore === "number" ? `${Math.round(run.fitScore)}/100` : "—"}
+                </td>
+                <td className="text-center text-[#64748B]">
+                  {run.creditsCharged === null ? "—" : `${run.creditsCharged} Credits`}
+                </td>
+                <td className="text-center">
+                  <StatusBadge tone={status.tone}>{run.status === "partial" ? "partly completed" : run.status}</StatusBadge>
+                </td>
+                <td className="text-center">
+                  {run.runId === shownRunId ? (
+                    <StatusBadge>Open</StatusBadge>
+                  ) : (
+                    status.filter === "Completed" && (
+                      <button
+                        type="button"
+                        onClick={() => onOpen(run.runId)}
+                        className="cursor-pointer rounded-[6px] transition hover:opacity-80"
+                        aria-label={`View analysis ${run.version}`}
+                      >
+                        <StatusBadge tone="info">View</StatusBadge>
+                      </button>
+                    )
+                  )}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {versionRows.map((row) => (
-                <tr key={row.name} className="border-b border-[#DDDDDE] transition-colors last:border-b-0 hover:bg-[#F1F5F9]/60">
-                  <td className="px-5 py-4 text-[#0F172A]">{row.name}</td>
-                  <td className="px-5 py-4">
-                    <span className="flex items-center justify-center gap-2 whitespace-nowrap text-[12px] text-[#252832]">
-                      <Clock className="size-4" aria-hidden />
-                      {row.date}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4 text-center text-[#0F172A]">{row.concept}</td>
-                  <td className="px-5 py-4 text-center font-medium text-[#15803D]">{row.fitScore}</td>
-                  <td className="px-5 py-4 text-center text-[#64748B]">{row.credits}</td>
-                  <td className="px-5 py-4 text-center">
-                    <StatusBadge tone="success">{row.status}</StatusBadge>
-                  </td>
-                  <td className="px-5 py-4 text-center">
-                    <button type="button" className="rounded-[6px] transition hover:opacity-80">
-                      <StatusBadge tone="info">View</StatusBadge>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            );
+          })}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={7} className="text-center text-[#475569]">
+                No versions here yet.
+              </td>
+            </tr>
+          )}
+        </DataGrid>
       </div>
     </AnalysisCard>
   );
-};
-
-export default VersionHistoryTab;
+}

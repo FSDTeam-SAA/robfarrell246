@@ -13,11 +13,15 @@ const AUTH_PAGES = [
   "/verify-email",
 ];
 
+/** Read-only reports that anyone with the link may open, signed in or not. */
+const isSharedReport = (pathname: string) => pathname.startsWith("/share/");
+
 const isAuthPage = (pathname: string) =>
   AUTH_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (isSharedReport(pathname)) return NextResponse.next();
 
   const token = await getToken({
     req: request,

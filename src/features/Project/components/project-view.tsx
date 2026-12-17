@@ -1,20 +1,26 @@
 "use client";
 
-import { ChevronDown, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
+import { useSearchShortcut } from "@/hooks/use-search-shortcut";
 import { STATUS_FILTERS } from "../api/project.api";
 import { useProjects } from "../hooks/use-projects";
+import type { ProjectItem } from "../types/project.types";
+import { DeleteProjectModal } from "./delete-project-modal";
 import { ProjectCard } from "./project-card";
 
 export function ProjectView() {
   const {
     projects,
+    totalProjects,
     isLoading,
     isError,
     error,
     refetch,
     deleteProject,
+    isDeleting,
     marketOptions,
     propertyTypeOptions,
     searchQuery,
@@ -26,6 +32,8 @@ export function ProjectView() {
     propertyType,
     setPropertyType,
   } = useProjects();
+  const searchRef = useSearchShortcut();
+  const [projectToDelete, setProjectToDelete] = useState<ProjectItem | null>(null);
 
   return (
     <div className="flex flex-col gap-6">
@@ -39,11 +47,12 @@ export function ProjectView() {
         </Link>
       </div>
 
-      <div className="rounded-[4px] bg-text-brand p-2 sm:px-4">
+      <div className="bg-text-brand p-2 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex h-[34px] w-full items-center gap-2 rounded-[6px] border border-border-default bg-white px-3 sm:w-[397px]">
             <Search className="h-5 w-5 shrink-0 text-[#808080]" aria-hidden="true" />
             <input
+              ref={searchRef}
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Search by property address, name or city..."
@@ -78,17 +87,29 @@ export function ProjectView() {
           </button>
         </p>
       ) : projects.length > 0 ? (
-        <div className="rounded-[4px] border border-[#E2E8F0] bg-white/60 p-4 sm:p-5">
+        <div className="border-b border-[#E2E8F0] bg-white p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} onDelete={deleteProject} />
+              <ProjectCard key={project.id} project={project} onDelete={setProjectToDelete} />
             ))}
           </div>
         </div>
       ) : (
         <p className="rounded-[4px] border border-[#E2E8F0] bg-white py-16 text-center text-[14px] text-[#475569]">
-          No projects yet. Create your first analysis to get started.
+          {totalProjects > 0
+            ? "No projects match your search and filters."
+            : "No projects yet. Create your first analysis to get started."}
         </p>
+      )}
+
+      {projectToDelete && (
+        <DeleteProjectModal
+          project={projectToDelete}
+          isDeleting={isDeleting}
+          onClose={() => setProjectToDelete(null)}
+          // On an error the modal stays open, so the delete can be tried again.
+          onConfirm={() => deleteProject(projectToDelete.id, { onSuccess: () => setProjectToDelete(null) })}
+        />
       )}
     </div>
   );
@@ -111,7 +132,7 @@ function FilterSelect({
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-[34px] cursor-pointer appearance-none bg-transparent py-2 pl-2 pr-8 text-[12px] font-medium text-[#252832] outline-none"
+        className="h-[34px] cursor-pointer appearance-none bg-transparent py-2 pl-2 pr-9 text-[12px] font-medium text-[#252832] outline-none"
       >
         {options.map((option) => (
           <option key={option} value={option}>
@@ -119,7 +140,9 @@ function FilterSelect({
           </option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-2 h-4 w-4 text-[#252832]" aria-hidden="true" />
+      <svg viewBox="0 0 10 6" className="pointer-events-none absolute right-3 h-1.5 w-2.5 fill-[#252832]" aria-hidden="true">
+        <path d="M0 0h10L5 6z" />
+      </svg>
     </label>
   );
 }

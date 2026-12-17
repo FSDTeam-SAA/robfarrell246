@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -43,13 +44,13 @@ export function DialogTrigger({
   children,
   asChild,
 }: {
-  children: React.ReactElement<any>;
+  children: React.ReactElement<{ onClick?: React.MouseEventHandler }>;
   asChild?: boolean;
 }) {
   const context = React.useContext(DialogContext);
   if (!context) return children;
 
-  const handleClick = (e: React.MouseEvent<any>) => {
+  const handleClick = (e: React.MouseEvent) => {
     children.props.onClick?.(e);
     context.setOpen(true);
   };
@@ -73,25 +74,42 @@ export function DialogContent({
   const context = React.useContext(DialogContext);
   const isOpen = context ? context.open : true;
 
-  if (!isOpen) return null;
-
   const handleClose = () => {
     if (onClose) onClose();
     if (context) context.setOpen(false);
   };
 
-  return (
+  const closeRef = React.useRef(handleClose);
+  React.useEffect(() => {
+    closeRef.current = handleClose;
+  });
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  // Rendered at the end of <body> so a sticky header or sidebar never covers it.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div
         className={cn(
-          "fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity animate-in fade-in",
+          "fixed inset-0 bg-[#0F172A]/10 backdrop-blur-[4px] transition-opacity animate-in fade-in",
           overlayClassName
         )}
         onClick={handleClose}
       />
       {/* Content wrapper */}
       <div
+        role="dialog"
+        aria-modal="true"
         className={cn(
           "relative z-50 w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200 text-slate-900",
           className
@@ -106,7 +124,8 @@ export function DialogContent({
         </button>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

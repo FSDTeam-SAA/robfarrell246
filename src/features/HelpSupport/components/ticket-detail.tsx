@@ -1,273 +1,252 @@
 "use client";
 
-import React, { useState } from "react";
-import {
-  ArrowLeft,
-  ChevronRight,
-  ArrowRight,
-  MessageSquare,
-} from "lucide-react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
+import { ArrowRight, CircleCheck, MessageSquareMore, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
-import type { TicketData } from "../types/support.types";
 
-interface TicketDetailProps {
-  ticket: TicketData;
-  onBack: () => void;
-  onReply: (message: string) => Promise<unknown> | void;
-  isReplying?: boolean;
+import { cn } from "@/lib/utils";
+import { addFiles, formatFileSize } from "../api/support.api";
+import { useTicket } from "../hooks/use-support";
+import type { TicketMessage } from "../types/support.types";
+import { ATTACHMENT_TYPES, Breadcrumb, Pill, statusTone, supportButton } from "./support-ui";
+
+const card = "rounded-[12px] bg-white p-4";
+
+export function TicketDetail({ ticketId, onBack }: { ticketId: string; onBack: () => void }) {
+  const { query, reply, resolve } = useTicket(ticketId);
+  const ticket = query.data;
+
+  if (!ticket) {
+    return (
+      <div className="flex flex-col gap-4">
+        <Breadcrumb current="Support Request" onBack={onBack} />
+        <p className={`${card} py-16 text-center text-[14px] text-[#475569]`}>
+          {query.isLoading ? "Loading your request..." : query.error?.message || "This request was not found."}
+        </p>
+      </div>
+    );
+  }
+
+  const facts = [
+    { label: "Submitted By", value: ticket.submittedBy, note: ticket.submittedEmail },
+    { label: "Created On", value: ticket.createdOn },
+    { label: "Assigned Agent", value: ticket.assignedAgent },
+    { label: "Related Project", value: ticket.project },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="rounded-[4px] bg-white/60 px-4 py-2">
+        <Breadcrumb current={`#${ticket.ticketNumber}`} onBack={onBack} />
+      </div>
+
+      <section className={card}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <Pill className="bg-[#F0F9FF] text-[12px] font-medium text-[#3157D5]">#{ticket.ticketNumber}</Pill>
+            <Pill className={cn("text-[12px] font-medium", statusTone(ticket.status))}>
+              <span className="h-2.5 w-2.5 rounded-full bg-current" />
+              {ticket.status}
+            </Pill>
+            <Pill className="bg-[#CBD5E1] text-[14px] text-[#475569]">{ticket.topic}</Pill>
+            <Pill className="bg-[#CBD5E1] text-[14px] text-[#475569]">{ticket.priority}</Pill>
+          </div>
+          {ticket.status !== "Resolved" && (
+            <button
+              type="button"
+              disabled={resolve.isPending}
+              onClick={() => resolve.mutate()}
+              className="inline-flex h-[50px] cursor-pointer items-center gap-2.5 rounded-[2px] bg-[#F0FDF4] px-8 text-[16px] font-medium text-[#16A34A] transition hover:bg-[#DCFCE7] disabled:opacity-60"
+            >
+              <CircleCheck className="h-5 w-5" strokeWidth={1.6} aria-hidden="true" />
+              Mark as Resolved
+            </button>
+          )}
+        </div>
+        <h2 className="mt-4 break-words border-b border-[#CBD5E1] pb-4 text-[20px] font-bold leading-[1.22] text-[#0F172A]">
+          {ticket.subject}
+        </h2>
+        <dl className="grid grid-cols-1 gap-6 px-2.5 pb-2 pt-6 sm:grid-cols-2 lg:grid-cols-4">
+          {facts.map((fact) => (
+            <div key={fact.label} className="min-w-0">
+              <dt className="text-[12px] font-medium text-[#475569]">{fact.label}</dt>
+              <dd className="mt-2 break-words text-[16px] font-medium leading-[1.22] text-[#0F172A]">{fact.value}</dd>
+              {fact.note && <dd className="mt-2 truncate text-[12px] text-[#64748B]">{fact.note}</dd>}
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4">
+          {ticket.messages.map((message) => (
+            <MessageCard key={message.id} message={message} />
+          ))}
+          <ReplyForm
+            isClosed={ticket.isClosed}
+            isSending={reply.isPending}
+            onSend={(message, files) => reply.mutateAsync({ message, files })}
+          />
+        </div>
+
+        <aside className={`${card} flex flex-col gap-4`}>
+          <div className="border-b border-[#CBD5E1] pb-4">
+            <h3 className="text-[20px] font-semibold leading-[1.22] text-[#475569]">Request Information</h3>
+            <p className="mt-2 text-[16px] leading-[1.22] text-[#475569]">
+              You are viewing your active support inquiry. Updates and responses from our staff appear here in real-time.
+            </p>
+          </div>
+          <div>
+            <h3 className="text-[20px] font-semibold leading-[1.22] text-[#0F172A]">Need to add more details?</h3>
+            <p className="mt-2 text-[16px] leading-[1.22] text-[#475569]">
+              Use the reply form to submit screenshots or clarify your inquiry.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
 }
 
-export default function TicketDetail({
-  ticket: currentTicket,
-  onBack,
-  onReply,
-  isReplying = false,
-}: TicketDetailProps) {
-  const [replyInput, setReplyInput] = useState("");
+function MessageCard({ message }: { message: TicketMessage }) {
+  return (
+    <article className={card}>
+      <header className="flex items-center gap-2 border-b border-[#CBD5E1] pb-4">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[14px] font-semibold text-white",
+            message.isSupport ? "bg-[#2563EB]" : "bg-[#0F172A]",
+          )}
+        >
+          {message.initials}
+        </span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[20px] font-bold leading-[1.22] text-[#0F172A]">{message.author}</span>
+            <Pill
+              className={cn(
+                "text-[14px]",
+                message.isSupport ? "bg-[#DBEAFE] text-[#2563EB]" : "bg-[#CBD5E1] text-[#475569]",
+              )}
+            >
+              {message.role}
+            </Pill>
+          </div>
+          <p className="mt-1 text-[12px] text-[#475569]">{message.timestamp}</p>
+        </div>
+      </header>
+      <p className="whitespace-pre-wrap break-words pt-4 text-[16px] leading-[1.25] text-[#475569]">{message.content}</p>
+      {message.attachments.length > 0 && (
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {message.attachments.map((file) => (
+            <li key={file.url} className="min-w-0">
+              <a
+                href={file.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-w-0 items-center gap-2 rounded-[4px] border border-[#CBD5E1] px-3 py-2 text-[14px] text-[#2563EB] transition hover:bg-[#EFF6FF]"
+              >
+                <Paperclip className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{file.name}</span>
+                {file.size > 0 && (
+                  <span className="shrink-0 text-[12px] text-[#64748B]">{formatFileSize(file.size)}</span>
+                )}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
 
-  const handleSubmitReply = async () => {
-    if (!replyInput.trim()) {
-      toast.error("Please enter a reply description.");
-      return;
-    }
+function ReplyForm({
+  isClosed,
+  isSending,
+  onSend,
+}: {
+  isClosed: boolean;
+  isSending: boolean;
+  onSend: (message: string, files: File[]) => Promise<unknown>;
+}) {
+  const [message, setMessage] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+
+  const pick = (event: ChangeEvent<HTMLInputElement>) => {
+    const result = addFiles(files, Array.from(event.target.files ?? []));
+    event.target.value = "";
+    setFiles(result.files);
+    if (result.problem) toast.error(result.problem);
+  };
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!message.trim()) return void toast.error("Write your reply first.");
     try {
-      await onReply(replyInput.trim());
-      setReplyInput("");
+      await onSend(message.trim(), files);
+      setMessage("");
+      setFiles([]);
     } catch {
-      // the mutation hook already shows the error toast
+      // The hook shows the error; keep the text so it can be sent again.
     }
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Breadcrumb Navigation */}
-      <div className="flex items-center gap-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="size-10 rounded-full border border-slate-300/80 bg-white hover:bg-slate-50 flex justify-center items-center text-slate-700 transition cursor-pointer shadow-2xs shrink-0"
-          aria-label="Back to ticket list"
-        >
-          <ArrowLeft className="size-4.5" />
-        </button>
-
-        <div className="flex items-center gap-2 text-sm font-['Montserrat']">
-          <button
-            type="button"
-            onClick={onBack}
-            className="text-[#64748b] hover:text-[#0f172a] font-medium transition cursor-pointer"
-          >
-            Help & Support
-          </button>
-          <ChevronRight className="size-4 text-slate-400" />
-          <span className="text-[#2563eb] font-bold">
-            {currentTicket.ticketNumber}
-          </span>
-        </div>
-      </div>
-
-      {/* Top Ticket Overview Card */}
-      <div className="w-full p-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
-        {/* Status Pills and Action Button */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Ticket ID Tag */}
-            <div className="px-2.5 py-1 bg-blue-50 text-blue-700 rounded-md text-xs font-medium font-['Montserrat'] leading-4">
-              {currentTicket.ticketNumber}
-            </div>
-
-            {/* Status Pill */}
-            <div
-              className={`px-2.5 py-1 rounded-md text-xs font-medium font-['Montserrat'] leading-4 flex items-center gap-1.5 ${
-                currentTicket.status === "In Review"
-                  ? "bg-[#fff9ea] text-[#f59e0b] border border-[#fef08a]/60"
-                  : "bg-[#effdf5] text-[#10b981] border border-[#bbf7d0]/60"
-              }`}
+    <form onSubmit={submit} className={`${card} flex flex-col gap-4`}>
+      <h3 className="flex items-center gap-2 border-b border-[#CBD5E1] pb-4 text-[20px] font-bold text-[#0F172A]">
+        <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#475569] text-[#475569]">
+          <MessageSquareMore className="h-5 w-5" strokeWidth={1.6} aria-hidden="true" />
+        </span>
+        Post a Reply
+      </h3>
+      <textarea
+        value={message}
+        disabled={isClosed}
+        aria-label="Your reply"
+        onChange={(event) => setMessage(event.target.value)}
+        placeholder={
+          isClosed
+            ? "This request is closed. Submit a new one if you still need help."
+            : "Please describe what happened, the steps to reproduce, or the specific question you have regarding the data..."
+        }
+        className="min-h-[114px] w-full resize-y rounded-[4px] border border-[#64748B] bg-white p-4 text-[14px] font-medium text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] disabled:bg-[#F8FAFC]"
+      />
+      {files.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {files.map((file, index) => (
+            <li
+              key={`${file.name}-${index}`}
+              className="flex min-w-0 items-center gap-2 rounded-[4px] border border-[#CBD5E1] px-3 py-2 text-[14px] text-[#475569]"
             >
-              <span>●</span>
-              <span>{currentTicket.status}</span>
-            </div>
-
-            {/* Topic Tag */}
-            <div className="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-md text-xs font-normal font-['Montserrat'] leading-4">
-              {currentTicket.topic}
-            </div>
-
-            {/* Priority Tag */}
-            <div className="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-md text-xs font-normal font-['Montserrat'] leading-4">
-              {currentTicket.priority}
-            </div>
-          </div>
-
-        </div>
-
-        {/* Ticket Subject Title */}
-        <div className="pb-4 border-b border-slate-200">
-          <h1 className="text-xl md:text-2xl font-bold font-['Montserrat'] text-[#0f172a]">
-            {currentTicket.subject}
-          </h1>
-        </div>
-
-        {/* 4 Metadata Columns */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-1">
-          {/* Submitted By */}
-          <div className="flex flex-col gap-1">
-            <div className="text-[#64748b] text-xs font-semibold font-['Montserrat'] uppercase tracking-wider">
-              Submitted By
-            </div>
-            <div className="text-[#0f172a] text-base font-medium font-['Montserrat']">
-              {currentTicket.submittedBy}
-            </div>
-            <div className="text-[#64748b] text-xs font-normal font-['Montserrat'] truncate">
-              {currentTicket.submittedEmail}
-            </div>
-          </div>
-
-          {/* Created On */}
-          <div className="flex flex-col gap-1">
-            <div className="text-[#64748b] text-xs font-semibold font-['Montserrat'] uppercase tracking-wider">
-              Created On
-            </div>
-            <div className="text-[#0f172a] text-base font-medium font-['Montserrat']">
-              {currentTicket.createdOn}
-            </div>
-          </div>
-
-          {/* Assigned Agent */}
-          <div className="flex flex-col gap-1">
-            <div className="text-[#64748b] text-xs font-semibold font-['Montserrat'] uppercase tracking-wider">
-              Assigned Agent
-            </div>
-            <div className="text-[#0f172a] text-base font-medium font-['Montserrat']">
-              {currentTicket.assignedAgent}
-            </div>
-          </div>
-
-          {/* Related Project */}
-          <div className="flex flex-col gap-1">
-            <div className="text-[#64748b] text-xs font-semibold font-['Montserrat'] uppercase tracking-wider">
-              Related Project
-            </div>
-            <div className="text-[#0f172a] text-base font-medium font-['Montserrat']">
-              {currentTicket.project}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Lower Two-Column Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column (8 cols): Thread Messages and Reply Box */}
-        <div className="lg:col-span-8 flex flex-col gap-6">
-          {/* Thread Messages */}
-          {currentTicket.messages.map((msg) => (
-            <div
-              key={msg.id}
-              className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs flex flex-col gap-4"
-            >
-              {/* Header */}
-              <div className="pb-3 border-b border-slate-200 flex items-center gap-3">
-                <div
-                  className={`size-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0 border border-slate-200 ${msg.avatarBg}`}
-                >
-                  {msg.avatarText}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <div className="text-[#0f172a] text-lg font-bold font-['Montserrat']">
-                      {msg.author}
-                    </div>
-                    <div
-                      className={`px-2 py-0.5 rounded-md text-xs font-medium font-['Montserrat'] ${
-                        msg.roleType === "support"
-                          ? "bg-blue-50 text-blue-700"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {msg.role}
-                    </div>
-                  </div>
-                  <div className="text-[#64748b] text-xs font-normal font-['Montserrat'] mt-0.5">
-                    {msg.timestamp}
-                  </div>
-                </div>
-              </div>
-
-              {/* Content */}
-              <div className="text-[#475569] text-base font-normal font-['Montserrat'] leading-relaxed">
-                {msg.content}
-              </div>
-            </div>
+              <span className="truncate">{file.name}</span>
+              <button
+                type="button"
+                aria-label={`Remove ${file.name}`}
+                onClick={() => setFiles(files.filter((_, position) => position !== index))}
+                className="cursor-pointer text-[#DC2626]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </li>
           ))}
-
-          {/* Post a Reply Card */}
-          <div className="p-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs flex flex-col gap-4">
-            <div className="pb-3 border-b border-slate-200 flex items-center gap-3">
-              <div className="size-10 rounded-full border border-slate-300 flex items-center justify-center text-slate-600 shrink-0">
-                <MessageSquare className="size-5" />
-              </div>
-              <div className="text-[#0f172a] text-xl font-bold font-['Montserrat']">
-                Post a Reply
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-4">
-              {/* Textarea */}
-              <div className="w-full p-4 bg-white rounded-sm border border-slate-300 focus-within:border-blue-600 focus-within:ring-1 focus-within:ring-blue-600 transition shadow-2xs">
-                <textarea
-                  rows={4}
-                  value={replyInput}
-                  disabled={currentTicket.isClosed}
-                  onChange={(e) => setReplyInput(e.target.value)}
-                  placeholder="Please describe what happened, the steps to reproduce, or the specific question you have regarding the data..."
-                  className="w-full bg-transparent text-[#0f172a] text-sm font-medium font-['Montserrat'] placeholder:text-[#94a3b8] outline-none resize-none"
-                />
-              </div>
-
-              {/* Bottom Actions: Attach file & Submit Report */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-1">
-                <p className="text-xs text-[#94a3b8] font-['Montserrat']">
-                  {currentTicket.isClosed ? "This ticket is closed." : "Our team is notified as soon as you reply."}
-                </p>
-
-                {/* Right: Submit Button */}
-                <button
-                  type="button"
-                  onClick={handleSubmitReply}
-                  disabled={isReplying || currentTicket.isClosed}
-                  className="px-8 py-3.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-xs flex items-center gap-2 text-base font-medium font-['Montserrat'] transition shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  <span>{isReplying ? "Sending..." : "Submit Report"}</span>
-                  <ArrowRight className="size-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column (4 cols): Request Information Card */}
-        <div className="lg:col-span-4 p-6 bg-white rounded-2xl border border-slate-200/90 shadow-xs flex flex-col gap-6">
-          {/* Top Section */}
-          <div className="flex flex-col gap-2 pb-5 border-b border-slate-200">
-            <div className="text-[#0f172a] text-xl font-semibold font-['Montserrat']">
-              Request Information
-            </div>
-            <div className="text-[#64748b] text-base font-normal font-['Montserrat'] leading-relaxed">
-              You are viewing your active support inquiry. Updates and responses from our staff appear here in real-time.
-            </div>
-          </div>
-
-          {/* Bottom Section */}
-          <div className="flex flex-col gap-2">
-            <div className="text-[#0f172a] text-xl font-semibold font-['Montserrat']">
-              Need to add more details?
-            </div>
-            <div className="text-[#64748b] text-base font-normal font-['Montserrat'] leading-relaxed">
-              Use the reply form on the left to clarify your inquiry.
-            </div>
-          </div>
-        </div>
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <label
+          className={cn(
+            "flex items-center gap-2 rounded-[4px] text-[16px] text-[#475569] focus-within:ring-2 focus-within:ring-[#2563EB]",
+            isClosed ? "opacity-50" : "cursor-pointer hover:text-[#0F172A]",
+          )}
+        >
+          <Paperclip className="h-6 w-6" strokeWidth={1.6} aria-hidden="true" />
+          Attach file
+          <input type="file" multiple accept={ATTACHMENT_TYPES} disabled={isClosed} onChange={pick} className="sr-only" />
+        </label>
+        <button type="submit" disabled={isClosed || isSending} className={supportButton}>
+          {isSending ? "Sending..." : "Submit Report"}
+          <ArrowRight className="h-5 w-5" aria-hidden="true" />
+        </button>
       </div>
-    </div>
+    </form>
   );
 }

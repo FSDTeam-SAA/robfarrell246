@@ -22,10 +22,17 @@ interface PopulatedUser {
   role?: string;
 }
 
+export interface TicketAttachment {
+  url: string;
+  name: string;
+  size: number;
+}
+
 export interface TicketReplyDto {
   sender: PopulatedUser | string;
   senderRole: "LANDLORD" | "TENANT" | "ADMIN";
   message: string;
+  attachments?: TicketAttachment[];
   createdAt: string;
 }
 
@@ -38,7 +45,10 @@ export interface TicketDto {
   subject: string;
   description: string;
   priority: BackendTicketPriority;
+  projectName?: string;
+  /** Only this on tickets sent before several files were allowed. */
   attachmentUrl?: string;
+  attachments?: TicketAttachment[];
   status: BackendTicketStatus;
   replies: TicketReplyDto[];
   createdAt: string;
@@ -47,14 +57,15 @@ export interface TicketDto {
 
 export interface CreateTicketPayload {
   topic: BackendTicketTopic;
-  customTopic?: string;
   subject: string;
   description: string;
   priority: BackendTicketPriority;
-  attachment?: File | null;
+  /** Property analysis id */
+  project?: string;
+  files: File[];
 }
 
-// ─── View models used by the existing UI components ───
+// ─── View models ───
 
 export type TicketStatusLabel = "In Review" | "Resolved";
 
@@ -62,37 +73,30 @@ export interface TicketMessage {
   id: string;
   author: string;
   role: string;
-  roleType: "user" | "support";
+  isSupport: boolean;
   timestamp: string;
-  avatarText: string;
-  avatarBg: string;
+  initials: string;
   content: string;
-}
-
-export interface TicketData {
-  /** Mongo _id – used for routing / API calls */
-  id: string;
-  /** Human readable ticket number, e.g. SUP-12345 */
-  ticketNumber: string;
-  subject: string;
-  topic: string;
-  priority: string;
-  status: TicketStatusLabel;
-  isClosed: boolean;
-  submittedBy: string;
-  submittedEmail: string;
-  createdOn: string;
-  assignedAgent: string;
-  project: string;
-  messages: TicketMessage[];
+  attachments: TicketAttachment[];
 }
 
 export interface TicketSummary {
   id: string;
+  /** e.g. SUP-12345 */
   ticketNumber: string;
   subject: string;
   project: string;
   topic: string;
   status: TicketStatusLabel;
   lastUpdated: string;
+}
+
+export interface TicketData extends Omit<TicketSummary, "lastUpdated"> {
+  priority: string;
+  isClosed: boolean;
+  submittedBy: string;
+  submittedEmail: string;
+  createdOn: string;
+  assignedAgent: string;
+  messages: TicketMessage[];
 }

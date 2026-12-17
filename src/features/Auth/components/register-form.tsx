@@ -55,7 +55,7 @@ export function RegisterForm() {
             value={form.fullName}
             onChange={(e) => handleFieldChange("fullName", e.target.value)}
             placeholder="E.G. ALEX MORGAN"
-            className="w-full bg-transparent text-text-primary text-sm font-medium font-['Montserrat'] placeholder:text-text-disabled outline-none uppercase"
+            className="w-full bg-transparent text-text-primary text-sm font-medium font-['Montserrat'] placeholder:text-text-disabled outline-none"
             required
           />
         </div>
@@ -72,7 +72,7 @@ export function RegisterForm() {
             value={form.company}
             onChange={(e) => handleFieldChange("company", e.target.value)}
             placeholder="E.G. CUSHMAN & WAKEFIELD"
-            className="w-full bg-transparent text-text-primary text-sm font-medium font-['Montserrat'] placeholder:text-text-disabled outline-none uppercase"
+            className="w-full bg-transparent text-text-primary text-sm font-medium font-['Montserrat'] placeholder:text-text-disabled outline-none"
           />
         </div>
       </div>
@@ -170,10 +170,10 @@ export function RegisterForm() {
       </button>
 
       {/* Footer Separator */}
-      <div className="self-stretch h-px bg-slate-200 my-2"></div>
+      <div className="self-stretch h-px bg-[#64748B] my-2"></div>
 
       {/* Already have an account link */}
-      <div className="self-stretch text-center sm:text-left">
+      <div className="self-stretch text-center">
         <span className="text-text-secondary text-sm font-medium font-['Montserrat']">
           Already have an account?{" "}
         </span>

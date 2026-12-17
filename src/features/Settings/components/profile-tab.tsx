@@ -1,164 +1,139 @@
 "use client";
 
-import React from "react";
-import { Upload, Building2, CheckCircle2 } from "lucide-react";
-import { ProfileFormData } from "../types/settings.types";
+import { useState, type ChangeEvent, type FormEvent } from "react";
+import { ImageIcon, Upload } from "lucide-react";
+import { toast } from "sonner";
 
-interface ProfileTabProps {
-  profile: ProfileFormData;
-  setProfile: React.Dispatch<React.SetStateAction<ProfileFormData>>;
-  onLogoUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onSubmit: (e: React.FormEvent) => void;
-  isSaving?: boolean;
-  isUploadingLogo?: boolean;
-}
+import type { UserProfile } from "@/types/user.types";
+import { useProfileSettings } from "../hooks/use-settings";
+import { fieldInput, fieldLabel, primaryButton, SettingsCard } from "./settings-ui";
 
-export function ProfileTab({
-  profile,
-  setProfile,
-  onLogoUpload,
-  onSubmit,
-  isSaving = false,
-  isUploadingLogo = false,
-}: ProfileTabProps) {
+export function ProfileTab({ user }: { user: UserProfile }) {
+  const { saveProfile, isSaving, uploadLogo, removeLogo, isLogoBusy } = useProfileSettings();
+  const [form, setForm] = useState({
+    name: user.name ?? "",
+    companyName: user.companyName ?? "",
+    phone: user.phone ?? "",
+  });
+  const set = (field: keyof typeof form) => (event: ChangeEvent<HTMLInputElement>) =>
+    setForm((current) => ({ ...current, [field]: event.target.value }));
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const payload = {
+      name: form.name.trim(),
+      companyName: form.companyName.trim(),
+      phone: form.phone.trim(),
+    };
+    if (!payload.name) return void toast.error("Full name is required.");
+    saveProfile(payload);
+  };
+
+  const pickLogo = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) uploadLogo(file);
+  };
+
   return (
-    <div className="w-full bg-white rounded-lg border border-neutral-200 shadow-xs overflow-hidden">
-      <div className="px-6 py-4 border-b border-neutral-200 flex justify-between items-center bg-white">
-        <h2 className="text-[#0f172a] text-xl font-semibold font-['Montserrat']">
-          Personal & Company Profile
-        </h2>
-      </div>
-
-      <form onSubmit={onSubmit} className="p-6 md:p-8 space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="flex flex-col gap-2">
-            <label className="text-[#0f172a] text-sm font-semibold font-['Montserrat'] uppercase tracking-wider">
-              FULL NAME
-            </label>
-            <div className="p-3.5 bg-white rounded-sm border border-[#94a3b8]/60 focus-within:border-[#2563eb] focus-within:ring-1 focus-within:ring-[#2563eb] transition shadow-2xs">
-              <input
-                type="text"
-                value={profile.fullName}
-                onChange={(e) =>
-                  setProfile((prev) => ({ ...prev, fullName: e.target.value }))
-                }
-                placeholder="E.G. ALEX MORGAN"
-                className="w-full bg-transparent text-[#0f172a] text-sm font-medium font-['Montserrat'] placeholder:text-[#cbd5e1] outline-none"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <label className="text-[#0f172a] text-sm font-semibold font-['Montserrat'] uppercase tracking-wider">
-              WORK EMAIL
-            </label>
-            <div className="p-3.5 bg-white rounded-sm border border-[#94a3b8]/60 focus-within:border-[#2563eb] focus-within:ring-1 focus-within:ring-[#2563eb] transition shadow-2xs">
-              <input
-                type="email"
-                value={profile.workEmail}
-                readOnly
-                title="Email cannot be changed"
-                onChange={(e) =>
-                  setProfile((prev) => ({ ...prev, workEmail: e.target.value }))
-                }
-                placeholder="alex@firm.com"
-                className="w-full bg-transparent text-[#0f172a] text-sm font-medium font-['Montserrat'] placeholder:text-[#cbd5e1] outline-none"
-                required
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="flex flex-col gap-2">
-            <label className="text-[#0f172a] text-sm font-semibold font-['Montserrat']">
-              Company / Brokerage
-            </label>
-            <div className="p-3.5 bg-white rounded-sm border border-[#94a3b8]/60 focus-within:border-[#2563eb] focus-within:ring-1 focus-within:ring-[#2563eb] transition shadow-2xs">
-              <input
-                type="text"
-                value={profile.company}
-                onChange={(e) =>
-                  setProfile((prev) => ({ ...prev, company: e.target.value }))
-                }
-                placeholder="Austin Retail Commercial Partners"
-                className="w-full bg-transparent text-[#0f172a] text-sm font-medium font-['Montserrat'] placeholder:text-[#cbd5e1] outline-none"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <label className="text-[#0f172a] text-sm font-semibold font-['Montserrat']">
-              Phone Number
-            </label>
-            <div className="p-3.5 bg-white rounded-sm border border-[#94a3b8]/60 focus-within:border-[#2563eb] focus-within:ring-1 focus-within:ring-[#2563eb] transition shadow-2xs">
-              <input
-                type="tel"
-                value={profile.phone}
-                onChange={(e) =>
-                  setProfile((prev) => ({ ...prev, phone: e.target.value }))
-                }
-                placeholder="(512) 849-2201"
-                className="w-full bg-transparent text-[#0f172a] text-sm font-medium font-['Montserrat'] placeholder:text-[#cbd5e1] outline-none"
-              />
-            </div>
-          </div>
+    <SettingsCard title="Personal & Company Profile">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <div className="grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2">
+          <label className="flex flex-col gap-2">
+            <span className={fieldLabel}>FULL NAME</span>
+            <input
+              required
+              value={form.name}
+              onChange={set("name")}
+              autoComplete="name"
+              placeholder="E.G. ALEX MORGAN"
+              className={fieldInput}
+            />
+          </label>
+          <label className="flex flex-col gap-2">
+            <span className={fieldLabel}>WORK EMAIL</span>
+            <input readOnly type="email" value={user.email} title="The email cannot be changed" className={fieldInput} />
+          </label>
+          <label className="flex flex-col gap-2">
+            <span className={fieldLabel}>Company / Brokerage</span>
+            <input
+              value={form.companyName}
+              onChange={set("companyName")}
+              autoComplete="organization"
+              placeholder="Austin Retail Commercial Partners"
+              className={fieldInput}
+            />
+          </label>
+          <label className="flex flex-col gap-2">
+            <span className={fieldLabel}>Phone Number</span>
+            <input
+              type="tel"
+              value={form.phone}
+              onChange={set("phone")}
+              autoComplete="tel"
+              placeholder="(512) 849-2201"
+              className={fieldInput}
+            />
+          </label>
         </div>
 
         <div className="flex flex-col gap-2">
-          <label className="text-[#0f172a] text-sm font-semibold font-['Montserrat']">
-            Brokerage / Company Logo
-          </label>
-          <div className="p-4 bg-white rounded-sm border border-[#94a3b8]/60 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs">
-            <div className="flex items-center gap-3 w-full sm:w-auto">
-              <div className="size-12 rounded-md bg-[#e2e8f0]/70 flex items-center justify-center shrink-0 overflow-hidden border border-[#cbd5e1]">
-                {profile.logoPreview ? (
-                  <img
-                    src={profile.logoPreview}
-                    alt="Company Logo Preview"
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <Building2 className="size-6 text-[#64748b]" />
-                )}
-              </div>
-              <div className="flex flex-col">
-                <div className="text-[#0f172a] text-sm font-medium font-['Montserrat']">
-                  {profile.logoPreview ? "Custom Company Logo Uploaded" : "No Custom Company Logo"}
-                </div>
-                <div className="text-[#94a3b8] text-xs font-normal font-['Montserrat'] mt-0.5">
-                  Currently using default VisionBeforeLease branding and brokerage initials fallback.
-                </div>
+          <span className={fieldLabel}>Brokerage / Company Logo</span>
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[4px] border border-[#64748B] px-4 py-[15px]">
+            <div className="flex min-w-0 items-center gap-2">
+              {user.companyLogo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={user.companyLogo}
+                  alt="Company logo"
+                  className="h-8 w-auto max-w-[120px] rounded-[4px] object-contain"
+                />
+              ) : (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] bg-[#CBD5E1] text-[#475569]">
+                  <ImageIcon className="h-5 w-5" aria-hidden="true" />
+                </span>
+              )}
+              <div className="min-w-0">
+                <p className="text-[14px] font-medium leading-[1.22] text-[#475569]">
+                  {user.companyLogo ? "Custom Company Logo" : "No Custom Company Logo"}
+                </p>
+                <p className="text-[12px] leading-[1.22] text-[#64748B]">
+                  {user.companyLogo
+                    ? "Shown on your feasibility reports. JPG or PNG, up to 5 MB."
+                    : "Currently using default VisionBeforeLease branding and your company name."}
+                </p>
               </div>
             </div>
-
-            <label className="shrink-0 px-4 py-2 bg-blue-600/15 hover:bg-blue-600/25 text-[#2563eb] border border-blue-200 rounded-sm inline-flex items-center gap-2 text-xs font-medium font-['Montserrat'] transition cursor-pointer shadow-2xs">
-              <Upload className="size-3.5" />
-              <span>{isUploadingLogo ? "Uploading..." : "Upload Logo"}</span>
-              <input
-                type="file"
-                accept="image/*"
-                disabled={isUploadingLogo}
-                onChange={onLogoUpload}
-                className="hidden"
-              />
-            </label>
+            <div className="flex items-center gap-3">
+              {user.companyLogo && (
+                <button
+                  type="button"
+                  onClick={removeLogo}
+                  disabled={isLogoBusy}
+                  className="cursor-pointer text-[12px] font-medium text-[#DC2626] hover:underline disabled:opacity-60"
+                >
+                  Remove
+                </button>
+              )}
+              <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-[4px] bg-[#CBDBFA] px-4 text-[12px] font-medium text-[#475569] transition focus-within:ring-2 focus-within:ring-[#2563EB] hover:bg-[#BFD3FA]">
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                {isLogoBusy ? "Please wait..." : user.companyLogo ? "Change Logo" : "Upload Logo"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  disabled={isLogoBusy}
+                  onChange={pickLogo}
+                  className="sr-only"
+                />
+              </label>
+            </div>
           </div>
         </div>
 
-        <div className="flex justify-end pt-4">
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="px-8 py-3.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-sm text-base font-medium font-['Montserrat'] transition shadow-xs cursor-pointer flex items-center gap-2 disabled:opacity-60"
-          >
-            <CheckCircle2 className="size-4" />
-            <span>{isSaving ? "Saving..." : "Save Profile Changes"}</span>
-          </button>
-        </div>
+        <button type="submit" disabled={isSaving} className={`${primaryButton} sm:self-end`}>
+          {isSaving ? "Saving..." : "Save Profile Changes"}
+        </button>
       </form>
-    </div>
+    </SettingsCard>
   );
 }

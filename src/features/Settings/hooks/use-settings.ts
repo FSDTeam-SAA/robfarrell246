@@ -1,165 +1,110 @@
 "use client";
 
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
-import {
-  SettingsTabType,
-  ProfileFormData,
-  SecurityFormData,
-  NotificationFormData,
-  ActiveSession,
-} from "../types/settings.types";
-import {
-  DEFAULT_PROFILE,
-  DEFAULT_SECURITY,
-  DEFAULT_NOTIFICATIONS,
-  INITIAL_SESSIONS,
-  profileToForm,
-  updateProfile,
-  uploadAvatar,
-} from "../api/settings.api";
-import { changePassword } from "@/features/Auth/api/auth.api";
-import { useProfile } from "@/hooks/use-profile";
-import { queryKeys } from "@/lib/query-keys";
-import type { UserProfile } from "@/types/user.types";
 
-export function useSettings() {
+import { changePassword } from "@/features/Auth/api/auth.api";
+import { queryKeys } from "@/lib/query-keys";
+import type { NotificationPreferences, UserProfile } from "@/types/user.types";
+import {
+  deleteLogo,
+  fetchSessions,
+  revokeSession,
+  updateNotificationPreferences,
+  updateProfile,
+  uploadLogo,
+} from "../api/settings.api";
+
+const MAX_LOGO_BYTES = 5 * 1024 * 1024;
+
+const showError = (fallback: string) => (error: Error) => toast.error(error.message || fallback);
+
+export function useProfileSettings() {
   const queryClient = useQueryClient();
   const { update: updateSession } = useSession();
-  const { data: user, isLoading: isProfileLoading } = useProfile();
+  const store = (updated: UserProfile) => queryClient.setQueryData(queryKeys.profile, updated);
 
-  const [activeTab, setActiveTab] = useState<SettingsTabType>("profile");
-
-  // Profile Form (hydrated from GET /user/me)
-  const [profile, setProfile] = useState<ProfileFormData>(DEFAULT_PROFILE);
-  const [syncedUser, setSyncedUser] = useState<UserProfile | null>(null);
-  if (user && user !== syncedUser) {
-    setSyncedUser(user);
-    setProfile(profileToForm(user));
-  }
-
-  // Security Form
-  const [security, setSecurity] = useState<SecurityFormData>(DEFAULT_SECURITY);
-  const [sessions, setSessions] = useState<ActiveSession[]>(INITIAL_SESSIONS);
-
-  // Notifications Form
-  const [notifications, setNotifications] =
-    useState<NotificationFormData>(DEFAULT_NOTIFICATIONS);
-
-  const applyUserUpdate = (updated: UserProfile) => {
-    queryClient.setQueryData(queryKeys.profile, updated);
-    void updateSession({ name: updated.name, image: updated.profileImage });
-  };
-
-  const profileMutation = useMutation({
-    mutationFn: () =>
-      updateProfile({
-        name: profile.fullName.trim(),
-        companyName: profile.company.trim(),
-        phone: profile.phone.trim(),
-      }),
+  const save = useMutation({
+    mutationFn: updateProfile,
     onSuccess: (updated) => {
-      applyUserUpdate(updated);
-      toast.success("Profile changes saved successfully!");
+      store(updated);
+      void updateSession({ name: updated.name });
+      toast.success("Profile changes saved.");
     },
-    onError: (error: Error) => toast.error(error.message || "Failed to save profile."),
+    onError: showError("Failed to save profile."),
   });
-
-  const avatarMutation = useMutation({
-    mutationFn: (file: File) => uploadAvatar(file, !!user?.profileImage),
+  const upload = useMutation({
+    mutationFn: uploadLogo,
     onSuccess: (updated) => {
-      applyUserUpdate(updated);
-      toast.success("Logo uploaded successfully!");
+      store(updated);
+      toast.success("Company logo uploaded.");
     },
-    onError: (error: Error) => toast.error(error.message || "Failed to upload image."),
+    onError: showError("Failed to upload the logo."),
   });
-
-  const passwordMutation = useMutation({
-    mutationFn: () =>
-      changePassword({
-        oldPassword: security.currentPassword,
-        newPassword: security.newPassword,
-      }),
-    onSuccess: () => {
-      toast.success("Password updated successfully!");
-      setSecurity((prev) => ({
-        ...prev,
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-      }));
+  const remove = useMutation({
+    mutationFn: deleteLogo,
+    onSuccess: (updated) => {
+      store(updated);
+      toast.success("Company logo removed.");
     },
-    onError: (error: Error) => toast.error(error.message || "Failed to update password."),
+    onError: showError("Failed to remove the logo."),
   });
-
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please choose an image file.");
-      return;
-    }
-    avatarMutation.mutate(file);
-  };
-
-  const handleSaveProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!profile.fullName.trim()) {
-      toast.error("Full name is required.");
-      return;
-    }
-    profileMutation.mutate();
-  };
-
-  const handleSaveSecurity = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!security.currentPassword || !security.newPassword) {
-      toast.error("Enter your current password and a new password.");
-      return;
-    }
-    if (security.newPassword.length < 6) {
-      toast.error("New password must be at least 6 characters.");
-      return;
-    }
-    if (security.newPassword !== security.confirmPassword) {
-      toast.error("New passwords do not match!");
-      return;
-    }
-    passwordMutation.mutate();
-  };
-
-  // No backend endpoints exist yet for device sessions / 2FA / notification prefs.
-  const handleRevokeSession = (sessionId: string) => {
-    setSessions((prev) => prev.filter((s) => s.id !== sessionId));
-    toast.info("Device sessions are not managed by the server yet.");
-  };
-
-  const handleSaveNotifications = (e: React.FormEvent) => {
-    e.preventDefault();
-    toast.info("Notification preferences are not stored on the server yet.");
-  };
 
   return {
-    activeTab,
-    setActiveTab,
-    profile,
-    setProfile,
-    security,
-    setSecurity,
-    sessions,
-    notifications,
-    setNotifications,
-    isProfileLoading,
-    isSavingProfile: profileMutation.isPending,
-    isUploadingLogo: avatarMutation.isPending,
-    isSavingPassword: passwordMutation.isPending,
-    handleLogoUpload,
-    handleSaveProfile,
-    handleSaveSecurity,
-    handleRevokeSession,
-    handleSaveNotifications,
+    saveProfile: save.mutate,
+    isSaving: save.isPending,
+    isLogoBusy: upload.isPending || remove.isPending,
+    removeLogo: () => remove.mutate(),
+    uploadLogo: (file: File) => {
+      if (!["image/jpeg", "image/png"].includes(file.type)) return void toast.error("Choose a JPG or PNG image.");
+      if (file.size > MAX_LOGO_BYTES) return void toast.error("The logo must be 5 MB or smaller.");
+      upload.mutate(file);
+    },
   };
+}
+
+export function useSecuritySettings() {
+  const queryClient = useQueryClient();
+  const sessions = useQuery({ queryKey: queryKeys.sessions, queryFn: fetchSessions });
+  const refreshSessions = () => queryClient.invalidateQueries({ queryKey: queryKeys.sessions });
+
+  const revoke = useMutation({
+    mutationFn: revokeSession,
+    onSuccess: () => {
+      toast.success("That device is signed out.");
+      return refreshSessions();
+    },
+    onError: showError("Could not sign out that device."),
+  });
+  const password = useMutation({
+    mutationFn: changePassword,
+    onSuccess: () => {
+      toast.success("Password changed. Other devices were signed out.");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+      return refreshSessions();
+    },
+    onError: showError("Failed to change the password."),
+  });
+
+  return { sessions, revoke, password };
+}
+
+export function useNotificationSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateNotificationPreferences,
+    // Tick the box at once; put the old value back if saving fails.
+    onMutate: async (notificationPreferences: NotificationPreferences) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.profile });
+      const previous = queryClient.getQueryData<UserProfile>(queryKeys.profile);
+      if (previous) queryClient.setQueryData(queryKeys.profile, { ...previous, notificationPreferences });
+      return { previous };
+    },
+    onError: (error: Error, _preferences, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKeys.profile, context.previous);
+      toast.error(error.message || "Failed to save your preference.");
+    },
+    onSuccess: (updated) => queryClient.setQueryData(queryKeys.profile, updated),
+  });
 }

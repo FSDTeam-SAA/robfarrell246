@@ -1,112 +1,201 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { useProfile } from "@/hooks/use-profile";
+import { queryKeys } from "@/lib/query-keys";
 import {
   fetchAiRun,
   fetchAiRuns,
   fetchAnalysis,
+  fetchRenderings,
+  requestConceptCost,
+  requestRendering,
+  requestSpacePlan,
   startAnalysisRun,
   statusFromBackend,
-  toConceptOpportunities,
-  toProjectItem,
-  updateAnalysis,
 } from "../api/project.api";
-import { queryKeys } from "@/lib/query-keys";
+import { toWorkspace } from "../api/workspace.mappers";
 
 const ACTIVE = ["pending", "running"];
+const FINISHED = ["completed", "partial"];
+/** The backend renders the top three concepts by itself when a main photo exists. */
+const AUTO_RENDERED = 3;
+const RENDER_WAIT_MS = 5 * 60_000;
 
-/** Property analysis + its latest `analysis_run` AI run (polled while active). */
-export function useProjectDetail(projectId: string) {
+/** Everything the project workspace shows, for the newest analysis or the version `openRunId`. */
+export function useProjectDetail(projectId: string, openRunId: string | null) {
   const queryClient = useQueryClient();
+  const { data: profile } = useProfile();
 
   const analysisQuery = useQuery({
     queryKey: queryKeys.analysis(projectId),
     queryFn: () => fetchAnalysis(projectId),
   });
+  const analysis = analysisQuery.data ?? null;
 
   const runsQuery = useQuery({
     queryKey: queryKeys.aiRuns({ analysis: projectId }),
-    queryFn: () => fetchAiRuns({ module: "analysis_run", limit: 100 }),
+    queryFn: () => fetchAiRuns({ module: "analysis_run", propertyAnalysisId: projectId, limit: 100 }),
+    refetchInterval: (query) => (ACTIVE.includes(query.state.data?.runs[0]?.status ?? "") ? 4000 : false),
+  });
+
+  // Newest first from the API; the first analysis ever made is v1.0.
+  const versions = useMemo(() => {
+    const runs = runsQuery.data?.runs ?? [];
+    return runs.map((run, index) => ({ ...run, version: `v${runs.length - index}.0` }));
+  }, [runsQuery.data]);
+
+  const newest = versions[0] ?? null;
+  const latestFinished = versions.find((run) => FINISHED.includes(run.status)) ?? null;
+  const shown = versions.find((run) => run.runId === openRunId && FINISHED.includes(run.status)) ?? latestFinished;
+  const isLatest = shown?.runId === latestFinished?.runId;
+
+  const runQuery = useQuery({
+    queryKey: queryKeys.aiRun(shown?.runId),
+    queryFn: () => fetchAiRun(shown!.runId),
+    enabled: !!shown,
+    staleTime: Infinity,
+  });
+  const run = runQuery.data ?? null;
+
+  const failedQuery = useQuery({
+    queryKey: queryKeys.aiRun(newest?.runId),
+    queryFn: () => fetchAiRun(newest!.runId),
+    enabled: newest?.status === "failed",
+  });
+
+  const hasMainPhoto = !!analysis?.assets?.some((asset) => asset.kind === "main_photo");
+  const [renderRunId, setRenderRunId] = useState<string | null>(null);
+  const renderingsQuery = useQuery({
+    queryKey: queryKeys.renderings(projectId),
+    queryFn: () => fetchRenderings(projectId),
     refetchInterval: (query) => {
-      const latest = query.state.data?.runs.find((r) => r.propertyAnalysis === projectId);
-      return latest && ACTIVE.includes(latest.status) ? 4000 : false;
+      const done = query.state.data?.concepts.filter((item) => item.visualizations.length).length ?? 0;
+      const since = latestFinished?.completedAt ? Date.now() - Date.parse(latestFinished.completedAt) : Infinity;
+      return hasMainPhoto && done < AUTO_RENDERED && since < RENDER_WAIT_MS ? 5000 : false;
     },
   });
 
-  const latestRunId = useMemo(
-    () => runsQuery.data?.runs.find((r) => r.propertyAnalysis === projectId)?.runId ?? null,
-    [runsQuery.data, projectId],
-  );
-
-  const runQuery = useQuery({
-    queryKey: queryKeys.aiRun(latestRunId),
-    queryFn: () => fetchAiRun(latestRunId as string),
-    enabled: !!latestRunId,
-    refetchInterval: (query) =>
-      query.state.data && ACTIVE.includes(query.state.data.status) ? 4000 : false,
+  // A rendering the user asked for: watch its run, then reload the gallery.
+  const renderQuery = useQuery({
+    queryKey: queryKeys.aiRun(renderRunId),
+    queryFn: () => fetchAiRun(renderRunId as string),
+    enabled: !!renderRunId,
+    refetchInterval: (query) => (query.state.data && !ACTIVE.includes(query.state.data.status) ? false : 3000),
   });
+  const renderRun = renderRunId ? renderQuery.data : null;
+  const handledRender = useRef<string | null>(null);
+  useEffect(() => {
+    if (!renderRun || ACTIVE.includes(renderRun.status) || handledRender.current === renderRun.runId) return;
+    handledRender.current = renderRun.runId;
+    if (renderRun.status === "failed") {
+      toast.error(renderRun.errors?.[0]?.message || "The rendering could not be made.");
+    } else {
+      toast.success("New AI rendering is ready.");
+    }
+    queryClient.invalidateQueries({ queryKey: queryKeys.renderings(projectId) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+    queryClient.invalidateQueries({ queryKey: queryKeys.creditUsageAll });
+  }, [renderRun, projectId, queryClient]);
 
-  const run = runQuery.data ?? null;
-  const analysis = analysisQuery.data ?? null;
-
-  // Persist "completed" on the property analysis once its run has finished.
-  const syncedRef = useRef<string | null>(null);
-  const statusMutation = useMutation({
-    mutationFn: (status: string) => updateAnalysis(projectId, { status }),
-    onSuccess: () => {
+  // When a running analysis finishes, everything built from it is out of date.
+  const wasActive = useRef(false);
+  const isRunning = ACTIVE.includes(newest?.status ?? "");
+  useEffect(() => {
+    if (wasActive.current && !isRunning) {
       queryClient.invalidateQueries({ queryKey: queryKeys.analysesAll });
       queryClient.invalidateQueries({ queryKey: queryKeys.profile });
       queryClient.invalidateQueries({ queryKey: queryKeys.creditUsageAll });
       queryClient.invalidateQueries({ queryKey: queryKeys.notificationsAll });
-    },
-  });
-
-  useEffect(() => {
-    if (!run || !analysis) return;
-    const finished = run.status === "completed" || run.status === "partial";
-    const key = `${run.runId}:${run.status}`;
-    if (finished && statusFromBackend(analysis.status) !== "Completed" && syncedRef.current !== key) {
-      syncedRef.current = key;
-      statusMutation.mutate("completed");
     }
-  }, [run, analysis, statusMutation]);
+    wasActive.current = isRunning;
+  }, [isRunning, queryClient]);
+
+  const refreshConcepts = () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.renderings(projectId) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+    queryClient.invalidateQueries({ queryKey: queryKeys.creditUsageAll });
+  };
 
   const rerunMutation = useMutation({
-    mutationFn: async () => {
-      const started = await startAnalysisRun(projectId);
-      await updateAnalysis(projectId, { status: "in_progress" });
-      return started;
-    },
+    mutationFn: () => startAnalysisRun(projectId),
     onSuccess: () => {
       toast.success("AI analysis started. Results will appear shortly.");
-      queryClient.invalidateQueries({ queryKey: queryKeys.analysis(projectId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.aiRunsAll });
       queryClient.invalidateQueries({ queryKey: queryKeys.analysesAll });
+      queryClient.invalidateQueries({ queryKey: queryKeys.aiRunsAll });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to start the analysis."),
   });
 
-  const project = analysis ? toProjectItem(analysis) : null;
-  const concepts = toConceptOpportunities(run?.results?.concepts);
-  const isRunning = !!run && ACTIVE.includes(run.status);
+  const costMutation = useMutation({
+    mutationFn: (conceptId: string) => requestConceptCost(projectId, conceptId),
+    onSuccess: refreshConcepts,
+    onError: (error: Error) => toast.error(error.message || "Failed to estimate the cost."),
+  });
+
+  const planMutation = useMutation({
+    mutationFn: (conceptId: string) => requestSpacePlan(projectId, conceptId),
+    onSuccess: refreshConcepts,
+    onError: (error: Error) => toast.error(error.message || "Failed to make the space plan."),
+  });
+
+  const renderMutation = useMutation({
+    mutationFn: ({ conceptId, photos }: { conceptId: string; photos: { id: string; url: string }[] }) =>
+      requestRendering(projectId, conceptId, photos),
+    onSuccess: (started) => {
+      setRenderRunId(started.runId);
+      toast.success("Rendering started. It appears here when it is ready.");
+    },
+    onError: (error: Error) => toast.error(error.message || "Failed to start the rendering."),
+  });
+
+  const workspace = useMemo(
+    () =>
+      analysis
+        ? toWorkspace({
+            analysis,
+            results: run?.results,
+            renderings: renderingsQuery.data,
+            isLatest,
+            completedAt: run?.completedAt ?? shown?.completedAt ?? null,
+            partial: shown?.status === "partial",
+            version: shown?.version ?? null,
+            preparedBy: { companyName: profile?.companyName || profile?.name, companyLogo: profile?.companyLogo },
+          })
+        : null,
+    [analysis, run, renderingsQuery.data, isLatest, shown, profile],
+  );
 
   return {
-    project,
     analysis,
-    run,
-    results: run?.results ?? null,
-    concepts,
+    workspace,
+    status: analysis ? statusFromBackend(analysis.status) : null,
+    versions,
+    shownRunId: shown?.runId ?? null,
+    isLatest,
     isRunning,
-    runFailed: run?.status === "failed",
-    runErrors: run?.errors ?? [],
-    hasRun: !!latestRunId,
-    isLoading: analysisQuery.isLoading,
+    runFailed: newest?.status === "failed",
+    runError: failedQuery.data?.errors?.find((error) => error.message)?.message ?? null,
+    hasRun: versions.length > 0,
+    isLoading: analysisQuery.isLoading || runsQuery.isLoading || (!!shown && runQuery.isLoading),
     isError: analysisQuery.isError,
     error: analysisQuery.error as Error | null,
-    rerun: () => rerunMutation.mutate(),
-    isStartingRun: rerunMutation.isPending,
+    actions: {
+      rerun: () => rerunMutation.mutate(),
+      isStartingRun: rerunMutation.isPending,
+      estimateCost: (conceptId: string) => costMutation.mutate(conceptId),
+      isEstimating: costMutation.isPending,
+      planSpace: (conceptId: string) => planMutation.mutate(conceptId),
+      isPlanning: planMutation.isPending,
+      render: (conceptId: string, photos: { id: string; url: string }[]) =>
+        renderMutation.mutateAsync({ conceptId, photos }),
+      isRendering: renderMutation.isPending || (!!renderRunId && ACTIVE.includes(renderRun?.status ?? "pending")),
+    },
   };
 }
+
+export type ProjectActions = ReturnType<typeof useProjectDetail>["actions"];
+export type ProjectVersion = ReturnType<typeof useProjectDetail>["versions"][number];

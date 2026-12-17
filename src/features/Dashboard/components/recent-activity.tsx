@@ -1,7 +1,3 @@
-"use client";
-
-import React from "react";
-
 export interface ActivityItem {
   id: string;
   title: string;
@@ -16,40 +12,26 @@ interface RecentActivityProps {
 
 export function RecentActivity({ activities, isLoading = false }: RecentActivityProps) {
   return (
-    <div className="w-full bg-white/90 rounded-lg border border-slate-200/90 shadow-xs backdrop-blur-sm overflow-hidden flex flex-col">
-      {/* Header */}
-      <div className="px-5 py-3.5 border-b border-slate-200">
-        <h3 className="text-xl font-semibold font-['Montserrat'] text-slate-900">
-          Recent Activity
-        </h3>
-      </div>
-
-      {/* List */}
-      <div className="p-5 flex flex-col gap-3.5">
+    <section className="overflow-hidden rounded-[4px] border border-[#CBD5E1] bg-white/80">
+      <h3 className="border-b border-[#DDDDDE] px-[22px] py-[18px] text-[20px] font-semibold leading-[1.22] text-[#0F172A]">
+        Recent Activity
+      </h3>
+      <div className="flex flex-col gap-4 p-5">
         {activities.length === 0 && (
-          <p className="py-6 text-center text-sm font-medium text-slate-500 font-['Montserrat']">
+          <p className="py-8 text-center text-[14px] text-[#475569]">
             {isLoading ? "Loading activity..." : "No recent activity yet."}
           </p>
         )}
         {activities.map((item) => (
-          <div
-            key={item.id}
-            className="p-3.5 bg-slate-50/80 hover:bg-slate-100/80 border border-slate-100 rounded-lg flex items-center justify-between gap-3 transition"
-          >
-            <div className="flex flex-col gap-0.5">
-              <h4 className="text-sm font-semibold font-['Montserrat'] text-slate-900">
-                {item.title}
-              </h4>
-              <p className="text-xs font-normal font-['Montserrat'] text-slate-500">
-                {item.description}
-              </p>
+          <article key={item.id} className="flex items-center gap-2 rounded-[8px] bg-[#F1F5F9] p-3">
+            <div className="min-w-0 flex-1">
+              <h4 className="text-[18px] font-semibold leading-[1.22] text-[#0F172A]">{item.title}</h4>
+              <p className="mt-1 line-clamp-2 text-[14px] leading-[1.22] text-[#475569]">{item.description}</p>
             </div>
-            <span className="text-xs font-medium font-['Montserrat'] text-slate-400 whitespace-nowrap">
-              {item.timestamp}
-            </span>
-          </div>
+            <time className="whitespace-nowrap text-[14px] text-[#475569]">{item.timestamp}</time>
+          </article>
         ))}
       </div>
-    </div>
+    </section>
   );
 }

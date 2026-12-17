@@ -12,16 +12,37 @@ export interface ProjectItem {
   market: string;
   propertyType: string;
   createdAt: string;
+  code: string;
+  insight: ProjectInsight | null;
+}
+
+/** Result summary the backend adds to each row of the property list. */
+export interface ProjectInsight {
+  fitScore: number | null;
+  topConcept: { id: string; name: string } | null;
+  location: { lat: number; lng: number } | null;
+  cost: {
+    lowUsd: number | null;
+    highUsd: number | null;
+    baseLowUsd: number | null;
+    baseHighUsd: number | null;
+  } | null;
+  coverImage: string | null;
+  completedAt: string | null;
+}
+
+export type AssetKind = "main_photo" | "additional_photo" | "floor_plan";
+
+export interface PropertyAssetDto {
+  _id: string;
+  kind: AssetKind;
+  url: string;
+  name: string;
+  size: number;
+  format?: string;
 }
 
 export type ProjectFilterStatus = "all" | ProjectStatus;
-
-export interface ConceptOpportunity {
-  rank: number;
-  category: string;
-  title: string;
-  fitScore: number;
-}
 
 // ─── Backend DTOs ───
 
@@ -58,6 +79,10 @@ export interface PropertyAnalysisDto {
     business_categories?: string | null;
     ai_instructions?: string | null;
   };
+  assets?: PropertyAssetDto[];
+  shareExpiresAt?: string | null;
+  /** List rows only. */
+  insight?: ProjectInsight | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -86,6 +111,103 @@ export interface AiRunSummary {
   results?: AnalysisRunResults | null;
   errors?: { module?: string; code?: string; message?: string; retryable?: boolean }[];
   completedAt?: string | null;
+  conceptId?: string | null;
+  topConcept?: { id: string; name: string } | null;
+  fitScore?: number | null;
+}
+
+/** GET /property-analyses/:id/market */
+export interface MarketArea {
+  totalPopulation: number | null;
+  medianHouseholdIncome: number | null;
+  medianAge: number | null;
+  households: number | null;
+}
+
+export interface MarketCompetitor {
+  id: string;
+  name: string;
+  type: string | null;
+  location: { lat: number; lng: number } | null;
+  distanceMeters: number | null;
+  durationSeconds: number | null;
+}
+
+export interface MarketDto {
+  formattedAddress: string | null;
+  location: { lat: number; lng: number } | null;
+  acsYear: number | null;
+  tract: MarketArea;
+  county: MarketArea;
+  competitorCountsByRadius: { miles: number; count: number }[];
+  competitors: MarketCompetitor[];
+  summary: string | null;
+  completedAt: string | null;
+}
+
+/** GET /property-analyses/:id/renderings */
+export interface RenderingDto {
+  runId: string;
+  conceptId: string | null;
+  label: string | null;
+  description: string | null;
+  images: { url: string; sourceUrl: string | null; sourceKind: string | null }[];
+  completedAt: string | null;
+}
+
+export interface SpaceZone {
+  id: string;
+  label: string;
+  sqft: number;
+  ratio: number;
+}
+
+export interface FitScoreResult {
+  concept_id?: string;
+  overall_score: number;
+  subscores?: Record<string, number>;
+  normalized_weights?: Record<string, number>;
+  strengths?: string[];
+  weaknesses?: string[];
+  risks?: string[];
+  reasons?: string[];
+}
+
+export interface RenderingConcept {
+  conceptId: string;
+  rank: number;
+  name: string | null;
+  rationale: string | null;
+  fitScore: number | null;
+  fit: FitScoreResult | null;
+  cost: {
+    lowUsd: number | null;
+    highUsd: number | null;
+    creditsUsd: number | null;
+    baseLowUsd: number | null;
+    baseHighUsd: number | null;
+    conditionMultiplier: number | null;
+    drivers: string[];
+  } | null;
+  spacePlan: { totalSqft: number | null; zones: SpaceZone[]; workflowNotes: string[] } | null;
+  visualizations: RenderingDto[];
+}
+
+export interface RenderingsDto {
+  concepts: RenderingConcept[];
+  unassignedVisualizations: RenderingDto[];
+}
+
+/** GET /shared-reports/:token – public, without the owner's email or notes. */
+export interface SharedReportDto {
+  analysis: Pick<
+    PropertyAnalysisDto,
+    "_id" | "status" | "property" | "space_condition" | "systems" | "lease_terms" | "createdAt" | "updatedAt"
+  > & { assets: Pick<PropertyAssetDto, "_id" | "kind" | "url" | "name">[] };
+  preparedBy: { companyName: string | null; companyLogo: string | null };
+  run: { results: AnalysisRunResults | null; completedAt: string | null } | null;
+  renderings: RenderingsDto;
+  expiresAt: string;
 }
 
 export interface AiConcept {
@@ -93,10 +215,12 @@ export interface AiConcept {
   name: string;
   score: number;
   rationale?: string;
-  fit?: { overall_score: number; subscores?: Record<string, number> };
+  fit?: FitScoreResult;
 }
 
 export interface AiCostEstimate {
+  concept_id?: string;
+  condition_multiplier?: number;
   low_usd: number;
   high_usd: number;
   base_low_usd?: number;
@@ -108,12 +232,12 @@ export interface AiCostEstimate {
 export interface AnalysisRunResults {
   market?: Record<string, unknown>;
   concepts?: AiConcept[];
-  fit_score?: Record<string, unknown>;
+  fit_score?: FitScoreResult;
   cost?: AiCostEstimate;
   space_plan?: Record<string, unknown>;
   report?: Record<string, string>;
 }
 
 export interface AiRunsResponse {
-  runs: Omit<AiRunSummary, "results" | "errors" | "completedAt">[];
+  runs: Omit<AiRunSummary, "results" | "errors">[];
 }

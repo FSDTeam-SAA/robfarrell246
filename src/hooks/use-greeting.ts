@@ -1,14 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { greeting } from "@/lib/utils";
+import { firstName, greeting } from "@/lib/utils";
+import { useHydrated } from "./use-hydrated";
+import { useAccount } from "./use-profile";
 
-const subscribe = () => () => {};
-
-/**
- * Time-of-day greeting. The server snapshot is a neutral string so prerendering
- * never bakes in a stale hour; the client swaps in the real one after hydration.
- */
+/** "Good morning, Alex. Here’s what’s happening…": the line under the page titles. */
 export function useGreeting() {
-  return useSyncExternalStore(subscribe, greeting, () => "Welcome back");
+  const hour = useHydrated() ? greeting() : "Welcome back";
+  return `${hour}, ${firstName(useAccount().name)}. Here’s what’s happening across your retail portfolio.`;
 }

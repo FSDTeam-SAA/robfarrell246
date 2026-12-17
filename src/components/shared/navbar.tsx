@@ -1,38 +1,38 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, Coins, Menu, Settings, HelpCircle, LogOut } from "lucide-react";
-import NotificationModal from "@/components/modals/notification-modal";
-import LogoutModal from "@/components/modals/logout-modal";
-import { useUIStore } from "@/store/ui.store";
-import { useSession } from "next-auth/react";
-import { useLogout } from "@/features/Auth/hooks/use-logout";
-import { useCreditBalance } from "@/hooks/use-profile";
-import { firstName } from "@/lib/utils";
-import { useGreeting } from "@/hooks/use-greeting";
-
 import { usePathname } from "next/navigation";
+import { ArrowLeftRight, ChevronDown, LogOut, Menu, User } from "lucide-react";
+import { toast } from "sonner";
+
+import LogoutModal from "@/components/modals/logout-modal";
+import NotificationModal from "@/components/modals/notification-modal";
+import { AssetIcon, MaskIcon } from "@/components/shared/asset-icon";
+import { useLogout } from "@/features/Auth/hooks/use-logout";
+import { useGreeting } from "@/hooks/use-greeting";
+import { useAccount, useCreditBalance } from "@/hooks/use-profile";
+import { useUIStore } from "@/store/ui.store";
 
 type NavbarProps = {
   title?: string;
   description?: string;
 };
 
-export function Navbar({
-  title,
-  description,
-}: NavbarProps) {
+const menuItem =
+  "flex w-full items-center gap-2 px-6 py-3 text-left text-[14px] text-[#475569] transition hover:bg-[#F1F5F9] cursor-pointer";
+
+export function Navbar({ title, description }: NavbarProps) {
   const pathname = usePathname();
   const { isMobileSidebarOpen, setMobileSidebarOpen } = useUIStore();
+  const account = useAccount();
   const { creditBalance } = useCreditBalance();
-  const { data: session } = useSession();
   const { logout } = useLogout();
   const greet = useGreeting();
-  const userName = session?.user?.name || "Account";
-  const userEmail = session?.user?.email || "";
-  const userImage = session?.user?.image || "/assets/images/no-user.jpeg";
+  const userName = account.name ?? "Account";
+  const userEmail = account.email ?? "";
+  const userImage = account.image ?? "/assets/images/no-user.jpeg";
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
@@ -44,9 +44,9 @@ export function Navbar({
     if (pathname.toLowerCase().includes("settings")) {
       displayTitle = "Account & Platform Settings";
       displayDesc = displayDesc || "Configure profile metadata, security authentication, and automated notifications.";
-    } else if (pathname.toLowerCase().includes("credit")) {
+    } else if (/credit|payment/i.test(pathname)) {
       displayTitle = "AI Credits & Wallet";
-      displayDesc = displayDesc || `${greet}, ${firstName(session?.user?.name)}. Here’s what’s happening across your retail portfolio.`;
+      displayDesc = displayDesc || greet;
     } else if (/^\/project\/.+/i.test(pathname) || pathname.toLowerCase().startsWith("/newanalysis")) {
       // Project workspace: the Figma top bar carries no page title.
       displayTitle = " ";
@@ -59,130 +59,99 @@ export function Navbar({
       displayDesc = displayDesc || "Find answers, learn how Vision Before Lease works, or contact our commercial advisory support team.";
     } else {
       displayTitle = "Overview";
-      displayDesc = displayDesc || `${greet}, ${firstName(session?.user?.name)}. Here’s what’s happening across your retail portfolio.`;
+      displayDesc = displayDesc || greet;
     }
   }
 
-  const handleLogout = async () => {
-    setLogoutModalOpen(false);
-    await logout();
-  };
+  const closeMenu = () => setProfileMenuOpen(false);
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-[#DCE4EE] bg-white px-4 shadow-[0_2px_10px_rgba(35,52,81,0.04)] sm:px-6">
-        <div className="mx-auto flex min-h-[62px] w-full max-w-[1600px] items-center justify-between gap-5 py-2">
-          {/* Left Title and Mobile Hamburger */}
-          <div className="flex items-center gap-3 min-w-0">
+      <header className="sticky top-0 z-30 w-full bg-white px-4 py-3 sm:px-6 print:hidden">
+        <div className="flex min-h-[54px] w-full items-center justify-between gap-4">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(!isMobileSidebarOpen)}
-              className="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DDE1D9] bg-white text-slate-700 shadow-xs hover:bg-[#F2F4F0] transition cursor-pointer"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] border border-[#E2E8F0] bg-white text-[#0F172A] lg:hidden"
               aria-label="Toggle navigation menu"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="min-w-0">
-              <h1 className="truncate text-[20px] font-semibold leading-tight tracking-[-0.02em] text-[#151D30]">
+            <div className="hidden min-w-0 flex-col gap-1 sm:flex xl:gap-2">
+              <h1 className="truncate text-[20px] font-bold leading-[1.22] text-[#0F172A] xl:text-[24px]">
                 {displayTitle}
               </h1>
               {displayDesc && (
-                <p className="mt-1 truncate text-[12px] leading-none text-[#5D6B82] sm:text-[13px]">
-                  {displayDesc}
-                </p>
+                <p className="truncate text-[14px] leading-[1.22] text-[#475569] xl:text-[16px]">{displayDesc}</p>
               )}
             </div>
           </div>
 
-          {/* Right Controls */}
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            {/* Notification Modal */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             <NotificationModal />
 
-            {/* Credit Balance Pill */}
             <Link
               href="/Credit"
-              className="hidden h-[36px] items-center gap-1.5 rounded-[3px] border border-[#F28B19] px-3 text-[11px] font-medium text-[#E97900] transition hover:bg-[#FFF8EF] sm:inline-flex cursor-pointer"
+              className="flex h-11 items-center gap-1 rounded-[4px] border border-[#D97706] bg-white px-3 text-[14px] font-medium text-[#F59E0B] transition hover:bg-[#FFFBEB] sm:px-4"
             >
-              <Coins className="h-3.5 w-3.5" strokeWidth={1.8} />
-              <span>{creditBalance} Credit Balance</span>
+              <AssetIcon name="coin" />
+              {creditBalance}
+              <span className="hidden md:inline">Credit Balance</span>
             </Link>
 
-            {/* Profile Menu Pill */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setProfileMenuOpen(!profileMenuOpen)}
                 aria-label="Open profile menu"
-                className="hidden h-[40px] min-w-[176px] items-center gap-2 rounded-[3px] border border-[#E0E7F0] bg-white px-2.5 text-left transition hover:bg-[#F8FAFD] md:flex cursor-pointer"
+                aria-expanded={profileMenuOpen}
+                className="flex items-center gap-2 rounded-[4px] border border-[#E2E8F0] bg-white p-1 text-left transition hover:bg-[#F8FAFC] md:w-[219px] md:px-4 md:py-2 cursor-pointer"
               >
-                <div className="relative h-6 w-6 rounded-full overflow-hidden shrink-0 border border-slate-200">
-                  <Image
-                    src={userImage}
-                    alt={userName}
-                    unoptimized
-                    fill
-                    sizes="24px"
-                    className="object-cover"
-                  />
-                </div>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[11px] font-medium leading-4 text-[#1B2638]">
-                    {userName}
-                  </span>
-                  <span className="block truncate text-[9px] leading-3 text-[#718097]">
-                    {userEmail}
-                  </span>
+                <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full">
+                  <Image src={userImage} alt="" unoptimized fill sizes="36px" className="object-cover" />
                 </span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 shrink-0 text-[#748298] transition-transform duration-200 ${
-                    profileMenuOpen ? "rotate-180" : ""
-                  }`}
-                  strokeWidth={1.7}
-                />
+                <span className="hidden min-w-0 flex-1 flex-col gap-1 md:flex">
+                  <span className="truncate text-[14px] font-medium leading-none text-[#0F172A]">{userName}</span>
+                  <span className="truncate text-[12px] leading-[1.2] text-[#64748B]">{userEmail}</span>
+                </span>
+                <ChevronDown className="hidden h-4 w-4 shrink-0 text-[#475569] md:block" aria-hidden="true" />
               </button>
 
-              {/* Profile Dropdown */}
               {profileMenuOpen && (
                 <>
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setProfileMenuOpen(false)}
-                  />
-                  <div className="absolute right-0 mt-1.5 w-56 rounded-lg border border-[#DCE4EE] bg-white p-2 shadow-xl z-50 animate-in fade-in zoom-in-95 duration-150">
-                    <div className="border-b border-slate-100 px-3 py-2">
-                      <p className="text-xs font-semibold text-[#151D30]">{userName}</p>
-                      <p className="text-[11px] text-[#718097]">{userEmail}</p>
-                    </div>
-                    <div className="pt-1.5 space-y-0.5 text-xs text-[#52617A]">
-                      <Link
-                        href="/Settings"
-                        onClick={() => setProfileMenuOpen(false)}
-                        className="flex items-center gap-2.5 rounded-md px-3 py-2 font-medium hover:bg-slate-50 hover:text-[#2F6FF2] transition-colors"
-                      >
-                        <Settings className="h-4 w-4" />
-                        <span>Settings</span>
-                      </Link>
-                      <Link
-                        href="/HelpSupport"
-                        onClick={() => setProfileMenuOpen(false)}
-                        className="flex items-center gap-2.5 rounded-md px-3 py-2 font-medium hover:bg-slate-50 hover:text-[#2F6FF2] transition-colors"
-                      >
-                        <HelpCircle className="h-4 w-4" />
-                        <span>Help & Support</span>
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setProfileMenuOpen(false);
-                          setLogoutModalOpen(true);
-                        }}
-                        className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 font-medium text-[#ED3237] hover:bg-red-50 transition-colors cursor-pointer"
-                      >
-                        <LogOut className="h-4 w-4" />
-                        <span>Sign Out</span>
-                      </button>
-                    </div>
+                  <div className="fixed inset-0 z-40" onClick={closeMenu} />
+                  <div className="absolute right-0 top-[calc(100%+12px)] z-50 w-[260px] rounded-[8px] bg-white py-3 shadow-[0_8px_30px_rgba(15,23,42,0.18)]">
+                    <Link href="/Settings?tab=profile" onClick={closeMenu} className={menuItem}>
+                      <User className="h-[18px] w-[18px] fill-current" aria-hidden="true" />
+                      Profile
+                    </Link>
+                    <Link href="/Settings?tab=security" onClick={closeMenu} className={menuItem}>
+                      <MaskIcon name="nav-settings" size={18} />
+                      Settings
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeMenu();
+                        toast.info("The tenant dashboard is coming soon.");
+                      }}
+                      className={menuItem}
+                    >
+                      <ArrowLeftRight className="h-[18px] w-[18px]" aria-hidden="true" />
+                      Switch To Tenant
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeMenu();
+                        setLogoutModalOpen(true);
+                      }}
+                      className={`${menuItem} text-[#DC2626]`}
+                    >
+                      <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
+                      Log Out
+                    </button>
                   </div>
                 </>
               )}
@@ -191,12 +160,14 @@ export function Navbar({
         </div>
       </header>
 
-      {/* Logout Modal */}
       {logoutModalOpen && (
         <LogoutModal
-          isOpen={logoutModalOpen}
+          isOpen
           onClose={() => setLogoutModalOpen(false)}
-          onConfirm={handleLogout}
+          onConfirm={async () => {
+            setLogoutModalOpen(false);
+            await logout();
+          }}
         />
       )}
     </>

@@ -32,8 +32,8 @@ function utilityState(condition: string) {
 
 function ReviewPanel({ title, onEdit, rows }: { title: string; onEdit: () => void; rows: [string, ReactNode][] }) {
   return (
-    <div className="flex flex-col gap-5 rounded-[4px] bg-[#F1F5F9] p-5">
-      <div className="flex items-center justify-between gap-4">
+    <div className="flex flex-col gap-4 rounded-[4px] border border-[#E2E8F0] bg-[#F1F5F9] p-4">
+      <div className="flex items-center justify-between gap-4 border-b border-[#CBD5E1] pb-3">
         <h3 className="text-[18px] font-semibold text-[#0F172A]">{title}</h3>
         <button type="button" onClick={onEdit} className="text-[18px] font-medium text-[#2563EB] hover:underline">
           Edit
@@ -41,9 +41,9 @@ function ReviewPanel({ title, onEdit, rows }: { title: string; onEdit: () => voi
       </div>
       <dl className="flex flex-col gap-4 text-[14px]">
         {rows.map(([label, value]) => (
-          <div key={label} className="flex flex-wrap gap-1">
-            <dt className="font-bold text-[#0F172A]">{label}:</dt>
-            <dd className="text-[#475569]">{value || "—"}</dd>
+          <div key={label}>
+            <dt className="inline font-semibold text-[#0F172A]">{label}:</dt>
+            <dd className="ml-1 inline text-[#475569]">{value || "—"}</dd>
           </div>
         ))}
       </dl>
@@ -79,7 +79,7 @@ export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance }: Re
       >
         <span
           className={cn(
-            "rounded-[2px] px-2 py-1 text-[14px] font-medium",
+            "rounded-[2px] px-2 py-1 text-[14px] font-semibold",
             percent >= 70 ? "bg-[#F0FDF4] text-[#16A34A]" : "bg-[#FFFBEB] text-[#D97706]",
           )}
         >
@@ -97,7 +97,7 @@ export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance }: Re
               [
                 "Footprint",
                 Number.isFinite(sqft) && sqft > 0
-                  ? `${sqft.toLocaleString("en-US")} RSF - ${labelOf(SPACE_TYPES, form.spaceType)}`
+                  ? `${sqft.toLocaleString("en-US")} RSF • ${labelOf(SPACE_TYPES, form.spaceType)}`
                   : labelOf(SPACE_TYPES, form.spaceType),
               ],
               ["Previous Use", form.previousUse],
@@ -111,7 +111,7 @@ export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance }: Re
                 "Condition",
                 [form.currentCondition && labelOf(SPACE_CONDITIONS, form.currentCondition), form.ceilingHeight && `${form.ceilingHeight} ft clear`]
                   .filter(Boolean)
-                  .join(" - "),
+                  .join(" • "),
               ],
               ["Utilities", utilities],
               ["Zoning", form.zoning],
@@ -138,7 +138,7 @@ export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance }: Re
 
         <div className="flex flex-wrap items-end justify-between gap-4 rounded-[4px] bg-[#F1F5F9] p-5">
           <div className="flex min-w-0 flex-1 gap-4">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-[6px] border border-[#CBD5E1] bg-[#F1F5F9]">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-[6px] border border-[#2563EB] bg-[#F1F5F9]">
               <Coins className="size-5 text-[#2563EB]" />
             </span>
             <div className="flex flex-col gap-2">
@@ -146,7 +146,11 @@ export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance }: Re
                 Estimated Credit Usage: {ESTIMATED_ANALYSIS_CREDITS} Credits
               </p>
               <p className="text-[14px] text-[#475569]">
-                Includes Census demographics, competitor mapping, top 3 AI tenant concepts, CapEx estimate, and narrative brief.
+                Includes Census demographics, competitor mapping, top 3 AI tenant concepts, CapEx estimate, and narrative
+                brief.{" "}
+                {form.mainPhotos.length
+                  ? "3 AI concept renderings are then made from your main photo and use extra credits."
+                  : "Add a main photo to also get 3 AI concept renderings."}
               </p>
               <p className="mt-4 text-[14px] text-[#475569]">
                 Your Balance:{" "}
@@ -162,7 +166,7 @@ export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance }: Re
             icon={null}
             leadingIcon={isRunning ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />}
           >
-            {isRunning ? "Starting Analysis..." : "Run Feasibility Analysis"}
+            {isRunning ? "Saving & Starting..." : "Run Feasibility Analysis"}
           </PrimaryButton>
         </div>
 

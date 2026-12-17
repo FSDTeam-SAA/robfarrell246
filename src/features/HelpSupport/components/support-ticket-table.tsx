@@ -1,134 +1,100 @@
 "use client";
 
-import React, { useState } from "react";
-import type { TicketSummary } from "../types/support.types";
-import { Plus, ChevronLeft, ChevronRight, HelpCircle, FileQuestion, PhoneCall } from "lucide-react";
+import { useState } from "react";
+import { Plus } from "lucide-react";
+
+import { TablePager } from "@/components/shared/table-pager";
+import { cn } from "@/lib/utils";
+import { useTickets } from "../hooks/use-support";
+import { Pill, statusTone, supportButton } from "./support-ui";
+
+const PAGE_SIZE = 10;
+const th = "px-5 py-[18px] text-[14px] font-normal leading-[1.22] text-[#252832]";
+const td = "px-5 py-[14px] text-[14px] leading-[1.22]";
 
 interface SupportTicketTableProps {
-  tickets: TicketSummary[];
-  onSelectTicket: (ticketId: string) => void;
-  onOpenNewTicketModal: () => void;
-  isLoading?: boolean;
-  errorMessage?: string | null;
-  onRetry?: () => void;
+  onSelectTicket: (id: string) => void;
+  onNewRequest: () => void;
 }
 
-export default function SupportTicketTable({
-  tickets,
-  onSelectTicket,
-  onOpenNewTicketModal,
-  isLoading = false,
-  errorMessage = null,
-  onRetry,
-}: SupportTicketTableProps) {
-  const [currentPage, setCurrentPage] = useState(1);
-  const PAGE_SIZE = 10;
+export function SupportTicketTable({ onSelectTicket, onNewRequest }: SupportTicketTableProps) {
+  const { data: tickets = [], isLoading, isError, error, refetch } = useTickets();
+  const [wantedPage, setPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(tickets.length / PAGE_SIZE));
-  const safePage = Math.min(currentPage, totalPages);
-  const pageRows = tickets.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const page = Math.min(wantedPage, totalPages);
+  const rows = tickets.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
-    <div className="space-y-6">
-      {/* Top Action Bar: Submit Support Request */}
-      <div className="flex justify-end items-center">
-        <button
-          type="button"
-          onClick={onOpenNewTicketModal}
-          className="px-7 py-3 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-sm text-sm font-medium font-['Montserrat'] flex items-center gap-2 shadow-xs transition cursor-pointer"
-        >
-          <Plus className="size-4 stroke-[2.5]" />
-          <span>Submit Support Request</span>
-        </button>
-      </div>
+    <div className="flex flex-col gap-5">
+      <button type="button" onClick={onNewRequest} className={`${supportButton} sm:self-end`}>
+        <Plus className="h-5 w-5" aria-hidden="true" />
+        Submit Support Request
+      </button>
 
-      {/* Main Table Card */}
-      <div className="w-full bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
-        {/* Card Title Header */}
-        <div className="px-6 py-4.5 border-b border-neutral-200 flex justify-between items-center bg-white">
-          <h2 className="text-[#0f172a] text-xl font-bold font-['Montserrat'] tracking-tight">
-            Recent Support Requests
-          </h2>
-        </div>
-
-        {/* Table Container */}
-        <div className="w-full overflow-x-auto">
-          <table className="w-full border-collapse text-left">
+      <section className="overflow-hidden rounded-[12px] border border-[#CBD5E1] bg-white">
+        <h2 className="px-5 py-[18px] text-[20px] font-semibold leading-[1.22] text-[#0F172A]">
+          Recent Support Requests
+        </h2>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[960px] border-collapse text-left">
             <thead>
-              <tr className="bg-[#f0f4f9] border-b border-neutral-200 text-gray-700 text-xs font-semibold font-['Montserrat'] select-none">
-                <th className="py-3 px-6 w-44">Ticket ID</th>
-                <th className="py-3 px-6 min-w-[280px]">Subject</th>
-                <th className="py-3 px-6 w-52">Topic</th>
-                <th className="py-3 px-6 w-32 text-center">Status</th>
-                <th className="py-3 px-6 w-52 text-center">Last Updated</th>
-                <th className="py-3 px-6 w-28 text-center">Action</th>
+              <tr className="bg-[#E2E8F0]">
+                <th className={th}>Ticket ID</th>
+                <th className={th}>Subject</th>
+                <th className={th}>Topic</th>
+                <th className={cn(th, "text-center")}>Status</th>
+                <th className={cn(th, "text-center")}>Last Updated</th>
+                <th className={cn(th, "text-center")}>Action</th>
               </tr>
             </thead>
-
-            <tbody className="divide-y divide-neutral-200/70">
-              {(isLoading || errorMessage || tickets.length === 0) && (
+            <tbody>
+              {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-12 px-6 text-center text-sm font-medium text-slate-500 font-['Montserrat']">
+                  <td colSpan={6} className="px-5 py-14 text-center text-[14px] text-[#64748B]">
                     {isLoading ? (
                       "Loading your support requests..."
-                    ) : errorMessage ? (
-                      <span>
-                        {errorMessage}{" "}
-                        {onRetry && (
-                          <button type="button" onClick={onRetry} className="text-[#2563eb] underline cursor-pointer">
-                            Retry
-                          </button>
-                        )}
-                      </span>
+                    ) : isError ? (
+                      <>
+                        {error.message || "Failed to load your support requests."}{" "}
+                        <button type="button" onClick={() => refetch()} className="cursor-pointer text-[#2563EB] underline">
+                          Retry
+                        </button>
+                      </>
                     ) : (
-                      "You have not submitted any support requests yet."
+                      "You have not sent any support requests yet."
                     )}
                   </td>
                 </tr>
               )}
-              {pageRows.map((item) => (
+              {rows.map((ticket) => (
                 <tr
-                  key={item.id}
-                  onClick={() => onSelectTicket(item.id)}
-                  className="hover:bg-slate-50/70 transition-colors duration-150 cursor-pointer"
+                  key={ticket.id}
+                  onClick={() => onSelectTicket(ticket.id)}
+                  className="cursor-pointer border-b border-[#DDDDDE] transition last:border-b-0 hover:bg-[#F8FAFC]"
                 >
-                  <td className="py-4 px-6 text-sm font-medium font-['Montserrat'] text-[#0f172a] whitespace-nowrap">
-                    {item.ticketNumber}
+                  <td className={cn(td, "whitespace-nowrap font-medium text-[#0F172A]")}>{ticket.ticketNumber}</td>
+                  <td className={cn(td, "max-w-[280px]")}>
+                    <p className="truncate font-medium text-[#0F172A]">{ticket.subject}</p>
+                    <p className="mt-2 truncate text-[16px] text-[#475569]">Project: {ticket.project}</p>
                   </td>
-                  <td className="py-4 px-6 min-w-[280px]">
-                    <div className="text-sm font-semibold text-[#0f172a] font-['Montserrat'] leading-snug">
-                      {item.subject}
-                    </div>
-                    <div className="text-xs text-slate-500 font-normal font-['Montserrat'] mt-1 truncate">
-                      Project: {item.project}
-                    </div>
+                  <td className={td}>
+                    <Pill className="bg-[#CBD5E1] text-[12px] font-medium text-[#475569]">{ticket.topic}</Pill>
                   </td>
-                  <td className="py-4 px-6 whitespace-nowrap">
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium font-['Montserrat'] bg-[#dce4ee] text-[#475569]">
-                      {item.topic}
-                    </span>
+                  <td className={cn(td, "text-center")}>
+                    <Pill className={cn("text-[12px] font-medium", statusTone(ticket.status))}>{ticket.status}</Pill>
                   </td>
-                  <td className="py-4 px-6 text-center whitespace-nowrap">
-                    <span
-                      className={`inline-flex items-center justify-center px-3 py-0.5 rounded-md text-xs font-medium font-['Montserrat'] ${
-                        item.status === "In Review"
-                          ? "bg-[#fff9ea] text-[#f59e0b] border border-[#fef08a]/60"
-                          : "bg-[#effdf5] text-[#10b981] border border-[#bbf7d0]/60"
-                      }`}
-                    >
-                      {item.status}
-                    </span>
+                  <td className={cn(td, "whitespace-nowrap text-center text-[12px] font-medium text-[#475569]")}>
+                    {ticket.lastUpdated}
                   </td>
-                  <td className="py-4 px-6 text-center text-xs font-medium text-slate-500 font-['Montserrat'] whitespace-nowrap">
-                    {item.lastUpdated}
-                  </td>
-                  <td className="py-4 px-6 text-center whitespace-nowrap">
+                  <td className={cn(td, "text-center")}>
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectTicket(item.id);
+                      aria-label={`View ${ticket.ticketNumber}`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onSelectTicket(ticket.id);
                       }}
-                      className="inline-flex items-center justify-center px-3 py-0.5 rounded-md text-xs font-semibold font-['Montserrat'] bg-[#fff9ea] hover:bg-[#fef3c7] text-[#f59e0b] transition cursor-pointer"
+                      className="cursor-pointer rounded-[6px] bg-[#FFFBEB] px-2 py-1 text-[12px] font-medium leading-none text-[#F59E0B] transition hover:bg-[#FEF3C7]"
                     >
                       View
                     </button>
@@ -138,82 +104,13 @@ export default function SupportTicketTable({
             </tbody>
           </table>
         </div>
-
-        {/* Footer / Pagination */}
-        <div className="px-6 py-3.5 bg-white border-t border-neutral-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-sm font-medium text-slate-500 font-['Montserrat']">
-            {tickets.length} requests · Page {safePage} of {totalPages}
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={safePage === 1}
-              onClick={() => setCurrentPage(safePage - 1)}
-              className="px-3 py-1 rounded-sm border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer flex items-center gap-1"
-            >
-              <ChevronLeft className="size-3.5" />
-              <span>Prev</span>
-            </button>
-            <span className="size-8 rounded-sm border border-slate-300 bg-slate-100 text-xs font-bold text-slate-900 flex items-center justify-center">
-              {safePage}
-            </span>
-            <button
-              type="button"
-              disabled={safePage === totalPages}
-              onClick={() => setCurrentPage(safePage + 1)}
-              className="px-3 py-1 rounded-sm border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer flex items-center gap-1"
-            >
-              <span>Next</span>
-              <ChevronRight className="size-3.5" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Advisory Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
-        <div className="p-5 bg-white rounded-xl border border-slate-200 shadow-xs flex items-start gap-4">
-          <div className="size-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-            <HelpCircle className="size-5" />
-          </div>
-          <div>
-            <h4 className="text-sm font-semibold text-slate-900 font-['Montserrat']">
-              Knowledge Base & FAQs
-            </h4>
-            <p className="text-xs text-slate-500 font-['Montserrat'] mt-1 leading-relaxed">
-              Step-by-step guides for running AI trade area analysis and configuring tenant categories.
-            </p>
-          </div>
-        </div>
-
-        <div className="p-5 bg-white rounded-xl border border-slate-200 shadow-xs flex items-start gap-4">
-          <div className="size-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-            <FileQuestion className="size-5" />
-          </div>
-          <div>
-            <h4 className="text-sm font-semibold text-slate-900 font-['Montserrat']">
-              Commercial Pitch Templates
-            </h4>
-            <p className="text-xs text-slate-500 font-['Montserrat'] mt-1 leading-relaxed">
-              Download presentation-ready templates formatted for landlord representation.
-            </p>
-          </div>
-        </div>
-
-        <div className="p-5 bg-white rounded-xl border border-slate-200 shadow-xs flex items-start gap-4">
-          <div className="size-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <PhoneCall className="size-5" />
-          </div>
-          <div>
-            <h4 className="text-sm font-semibold text-slate-900 font-['Montserrat']">
-              Dedicated Advisory Hotline
-            </h4>
-            <p className="text-xs text-slate-500 font-['Montserrat'] mt-1 leading-relaxed">
-              Direct access to retail real estate data consultants for enterprise brokers.
-            </p>
-          </div>
-        </div>
-      </div>
+        <TablePager
+          summary={`${tickets.length} ${tickets.length === 1 ? "request" : "requests"}`}
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+        />
+      </section>
     </div>
   );
 }

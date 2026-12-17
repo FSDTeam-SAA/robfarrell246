@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { fetchCreditUsage, usageToLedgerEntry } from "../api/credit.api";
+import { fetchCreditLedger, toLedgerEntry } from "../api/credit.api";
 import { useCreditBalance } from "@/hooks/use-profile";
 import { queryKeys } from "@/lib/query-keys";
 
@@ -14,13 +14,13 @@ export function useCredit() {
   const [isTopUpOpen, setIsTopUpOpen] = useState(false);
 
   const query = useQuery({
-    queryKey: queryKeys.creditUsage(currentPage, ITEMS_PER_PAGE),
-    queryFn: () => fetchCreditUsage(currentPage, ITEMS_PER_PAGE),
+    queryKey: queryKeys.creditLedger(currentPage, ITEMS_PER_PAGE),
+    queryFn: () => fetchCreditLedger(currentPage, ITEMS_PER_PAGE),
     placeholderData: keepPreviousData,
   });
 
   const currentRows = useMemo(
-    () => (query.data?.usage ?? []).map(usageToLedgerEntry),
+    () => (query.data?.entries ?? []).map(toLedgerEntry),
     [query.data],
   );
 

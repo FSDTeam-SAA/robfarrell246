@@ -1,256 +1,170 @@
 "use client";
 
-import React, { useState } from "react";
-import Image from "next/image";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  LayoutGrid,
-  PlusSquare,
-  FolderKanban,
-  Coins,
-  MessageCircleMore,
-  Settings,
-  LogOut,
-  ExternalLink,
-  X,
-} from "lucide-react";
-import { useLogout } from "@/features/Auth/hooks/use-logout";
-import { useCreditBalance } from "@/hooks/use-profile";
+import { ArrowRight, X } from "lucide-react";
+
 import LogoutModal from "@/components/modals/logout-modal";
+import { AssetIcon, MaskIcon } from "@/components/shared/asset-icon";
+import { useLogout } from "@/features/Auth/hooks/use-logout";
+import { useCreditAllowance } from "@/hooks/use-profile";
+import { cn } from "@/lib/utils";
 import { useUIStore } from "@/store/ui.store";
 
-interface NavItem {
-  title: string;
-  url: string;
-  icon: React.ElementType;
-  badge?: string;
-  isCustomCased?: boolean;
+const SECTIONS = [
+  {
+    label: "MAIN",
+    items: [
+      { title: "DASHBOARD", url: "/", icon: "nav-dashboard" },
+      { title: "NEW ANALYSIS", url: "/NewAnalysis", icon: "nav-add" },
+      { title: "PROJECTS", url: "/Project", icon: "nav-projects" },
+    ],
+  },
+  { label: "FINANCE", items: [{ title: "CREDIT", url: "/Credit", icon: "nav-credit" }] },
+  {
+    label: "ACCOUNT",
+    items: [
+      { title: "Help & Support", url: "/HelpSupport", icon: "nav-support" },
+      { title: "SETTINGS", url: "/Settings", icon: "nav-settings" },
+    ],
+  },
+];
+
+/** Some links use the lower-case rewrites from next.config.ts; Stripe returns to /payment-… */
+const ALIASES: Record<string, string> = {
+  "/projects": "/project",
+  "/help-support": "/helpsupport",
+  "/payment-success": "/credit",
+  "/payment-cancel": "/credit",
+};
+
+function isActive(pathname: string, url: string) {
+  const lower = pathname.toLowerCase();
+  const path = ALIASES[lower] ?? lower;
+  if (url === "/") return path === "/" || path === "/dashboard";
+  const target = url.toLowerCase();
+  return path === target || path.startsWith(`${target}/`);
 }
 
-interface NavSection {
-  label: string;
-  items: NavItem[];
-}
+const cityBackground = (white: number) => ({
+  backgroundImage: `linear-gradient(rgba(255,255,255,${white}), rgba(255,255,255,${white})), url('/assets/images/dashboard_sidebar_bg.png')`,
+  backgroundSize: "cover",
+  backgroundPosition: "center",
+});
+
+const rowClass =
+  "flex w-full items-center gap-2 border-y px-4 py-2 text-left text-[14px] leading-[20px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB]";
 
 export function Sidebar() {
   const pathname = usePathname();
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
-  const { isMobileSidebarOpen, setMobileSidebarOpen, maxCredits } = useUIStore();
-  const { creditBalance } = useCreditBalance();
+  const { isMobileSidebarOpen, setMobileSidebarOpen } = useUIStore();
+  const { creditBalance, creditAllowance } = useCreditAllowance();
   const { logout } = useLogout();
+  const close = () => setMobileSidebarOpen(false);
 
-  const navigationSections: NavSection[] = [
-    {
-      label: "MAIN",
-      items: [
-        { title: "DASHBOARD", url: "/", icon: LayoutGrid },
-        { title: "NEW ANALYSIS", url: "/NewAnalysis", icon: PlusSquare },
-        { title: "PROJECTS", url: "/Project", icon: FolderKanban },
-      ],
-    },
-    {
-      label: "FINANCE",
-      items: [
-        {
-          title: "CREDIT",
-          url: "/Credit",
-          icon: Coins,
-          badge: `${creditBalance} CR`,
-        },
-      ],
-    },
-    {
-      label: "ACCOUNT",
-      items: [
-        {
-          title: "Help & Support",
-          url: "/HelpSupport",
-          icon: MessageCircleMore,
-          isCustomCased: true,
-        },
-        { title: "SETTINGS", url: "/Settings", icon: Settings },
-      ],
-    },
-  ];
-
-  const isActive = (url: string) => {
-    if (url === "/") {
-      return pathname === "/" || pathname === "/Dashboard";
-    }
-    const cleanUrl = url.toLowerCase().replace(/^\//, "");
-    const cleanPath = pathname.toLowerCase().replace(/^\//, "");
-    return cleanPath === cleanUrl || cleanPath.startsWith(`${cleanUrl}/`);
-  };
-
-  const handleLogout = async () => {
-    setLogoutModalOpen(false);
-    await logout();
-  };
-
-  const sidebarContent = (
-    <div
-      className="flex min-h-screen flex-col bg-white bg-cover bg-center bg-no-repeat w-[320px] select-none border-r border-[#D9E0EA]"
-      style={{
-        backgroundImage:
-          "linear-gradient(rgba(255,255,255,0.88), rgba(255,255,255,0.94)), url('/assets/images/dashboard_sidebar_bg.png')",
-      }}
-    >
-      {/* Brand Header */}
-      <div className="flex h-[88px] shrink-0 items-center justify-between border-b border-[#DCE3EC] bg-white px-10">
-        <Link
-          href="/"
-          aria-label="Go to dashboard overview"
-          onClick={() => setMobileSidebarOpen(false)}
-          className="inline-flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6FF2] focus-visible:ring-offset-2"
-        >
-          <Image
-            src="/assets/images/logo.png"
-            alt="Vision Before Lease"
-            width={244}
-            height={48}
-            priority
-            className="h-auto w-[244px]"
-          />
+  const content = (
+    <div className="flex h-full w-[280px] select-none flex-col gap-4 bg-white pt-4" style={cityBackground(0.9)}>
+      <div className="flex shrink-0 items-center justify-center border-b border-[#CBD5E1] pb-4">
+        <Link href="/" aria-label="Go to dashboard overview" onClick={close}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/assets/icons/logo-wide.svg" alt="Vision Before Lease" width={234} height={43} />
         </Link>
         <button
           type="button"
-          onClick={() => setMobileSidebarOpen(false)}
-          className="lg:hidden p-1.5 text-slate-400 hover:text-slate-600 transition"
+          aria-label="Close menu"
+          onClick={close}
+          className="absolute right-1 top-1 p-1 text-[#64748B] lg:hidden"
         >
-          <X className="h-5 w-5" />
+          <X className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Navigation Sections */}
-      <nav aria-label="Dashboard navigation" className="flex-1 px-3 pb-4 pt-[18px] overflow-y-auto">
-        {navigationSections.map((section, sectionIndex) => (
-          <section
-            key={section.label}
-            aria-labelledby={`sidebar-section-${sectionIndex}`}
-            className={sectionIndex === 0 ? "" : "mt-[15px]"}
-          >
-            <h2
-              id={`sidebar-section-${sectionIndex}`}
-              className="mb-[15px] px-[18px] text-sm font-normal uppercase leading-[1.2] text-[#61718A]"
-            >
-              {section.label}
-            </h2>
-
-            <ul className="space-y-0">
+      <nav aria-label="Dashboard navigation" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-4">
+        {SECTIONS.map((section) => (
+          <section key={section.label} className="flex flex-col gap-2" aria-label={section.label}>
+            <h2 className="bg-[#F7F9FC33] px-4 py-2 text-[12px] leading-[1.2] text-[#64748B]">{section.label}</h2>
+            <ul>
               {section.items.map((item) => {
-                const active = isActive(item.url);
-                const Icon = item.icon;
-
+                const active = isActive(pathname, item.url);
                 return (
                   <li key={item.title}>
                     <Link
                       href={item.url}
                       aria-current={active ? "page" : undefined}
-                      onClick={() => setMobileSidebarOpen(false)}
-                      style={
+                      onClick={close}
+                      style={active ? cityBackground(0.8) : undefined}
+                      className={cn(
+                        rowClass,
                         active
-                          ? {
-                              backgroundImage:
-                                "linear-gradient(rgba(255,255,255,0.56), rgba(255,255,255,0.56)), url('/assets/images/sidebar_menu.png')",
-                              backgroundPosition: "center 48%",
-                              backgroundSize: "cover",
-                            }
-                          : undefined
-                      }
-                      className={`flex h-10 items-center justify-between border-y px-[18px] text-base font-normal leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2F6FF2] ${
-                        active
-                          ? "border-[#2F6FF2] bg-white/25 text-[#1769FF]"
-                          : "border-transparent text-[#52617A] hover:bg-white/45 hover:text-[#2F6FF2]"
-                      }`}
+                          ? "border-[#2563EB] text-[#2563EB]"
+                          : "border-transparent text-[#475569] hover:text-[#2563EB]",
+                      )}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <Icon
-                          aria-hidden="true"
-                          className={`h-5 w-5 shrink-0 ${
-                            active && item.title === "DASHBOARD" ? "fill-current" : ""
-                          }`}
-                          strokeWidth={active ? 2.2 : 2}
-                        />
-                        <span
-                          className={`truncate ${
-                            item.isCustomCased ? "" : "uppercase"
-                          }`}
-                        >
-                          {item.title}
+                      <MaskIcon name={item.icon} />
+                      <span className="flex-1 truncate">{item.title}</span>
+                      {item.url === "/Credit" && (
+                        <span className="rounded-full border-[0.5px] border-[#94A3B8] bg-white/40 px-[5px] py-[2px] text-[8px] font-bold leading-[16px] tracking-[0.1px] text-[#D97706]">
+                          {creditBalance} CR
                         </span>
-                      </div>
-
-                      {/* Pill Badge */}
-                      {item.badge && (
-                        <div className="px-2 py-0.5 rounded-full border border-amber-300/80 bg-amber-50 text-[10px] font-bold text-amber-600 tracking-tight shrink-0">
-                          {item.badge}
-                        </div>
                       )}
                     </Link>
                   </li>
                 );
               })}
             </ul>
+            {section.label === "ACCOUNT" && (
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  setLogoutModalOpen(true);
+                }}
+                className={cn(rowClass, "-mt-2 cursor-pointer border-transparent text-[#DC2626] hover:bg-red-50/60")}
+              >
+                <AssetIcon name="nav-logout" />
+                SIGN OUT
+              </button>
+            )}
           </section>
         ))}
-
-        {/* Sign Out Button (matching robfarrell246-admin-dashboard) */}
-        <button
-          type="button"
-          onClick={() => {
-            setMobileSidebarOpen(false);
-            setLogoutModalOpen(true);
-          }}
-          className="mt-[5px] flex h-10 w-full items-center gap-3 border-y border-transparent px-[18px] text-left text-base font-normal uppercase leading-none text-[#ED3237] transition-colors hover:bg-red-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#ED3237] cursor-pointer"
-        >
-          <LogOut aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.2} />
-          <span>SIGN OUT</span>
-        </button>
       </nav>
 
-      {/* Pinned Credit Balance & Subscription Card */}
-      <div className="p-3 border-t border-[#DCE3EC] bg-white/50 backdrop-blur-xs">
-        <div className="p-3.5 border border-amber-300/80 bg-amber-50/40 rounded-lg flex flex-col gap-3 shadow-xs">
-          {/* Top Line */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Coins className="h-4 w-4 text-[#E97900] shrink-0" strokeWidth={1.8} />
-              <span className="text-xs font-semibold text-[#151D30] font-['Montserrat']">
-                Credit Balance
-              </span>
-            </div>
-            <span className="text-xs font-bold text-[#E97900] font-['Montserrat']">
-              {creditBalance}/{maxCredits}
+      <div className="shrink-0 pb-2">
+        <div
+          className="flex flex-col gap-4 border-y border-[#F59E0B] bg-white p-4"
+          style={cityBackground(0.8)}
+        >
+          <div className="flex items-center gap-1 text-[14px]">
+            <AssetIcon name="coin" />
+            <span className="font-medium text-[#0F172A]">Credit Balance</span>
+            <span className="flex-1 text-right font-bold text-[#F59E0B]">
+              {creditBalance}/{creditAllowance}
             </span>
           </div>
-
-          {/* Progress Bar */}
-          <div className="h-2 w-full bg-white rounded-full border border-amber-200 overflow-hidden shadow-inner">
+          <div
+            role="progressbar"
+            aria-label="Credits remaining"
+            aria-valuenow={creditBalance}
+            aria-valuemin={0}
+            aria-valuemax={creditAllowance}
+            className="h-3 w-full overflow-hidden rounded-[4px] bg-white"
+          >
             <div
-              className="h-full bg-[#F28B19] rounded-full transition-all duration-500"
-              style={{
-                width: `${Math.min(100, Math.max(0, (creditBalance / Math.max(maxCredits, creditBalance, 1)) * 100))}%`,
-              }}
+              className="h-full rounded-[4px] bg-[#F59E0B] transition-all duration-500"
+              style={{ width: `${creditAllowance ? (creditBalance / creditAllowance) * 100 : 0}%` }}
             />
           </div>
-
-          {/* Manage Subscription Button */}
-          <button
-            type="button"
-            onClick={() => alert("Subscription Management")}
-            className="w-full py-1.5 px-3 bg-white hover:bg-slate-50 border border-slate-300 rounded text-[11px] font-semibold text-slate-700 flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer"
+          <Link
+            href="/Credit"
+            onClick={close}
+            className="flex items-center justify-center gap-2.5 rounded-[2px] border border-[#E2E8F0] bg-[#F8FAFC] px-8 py-2 text-[14px] font-medium text-[#0F172A] transition hover:bg-white"
           >
-            <span>Manage Subscription</span>
-            <ExternalLink className="h-3 w-3 text-slate-500" />
-          </button>
-
-          {/* Role Tag */}
-          <div className="text-center">
-            <span className="text-[10px] font-bold text-[#E97900] tracking-wider uppercase font-['Montserrat']">
-              LANDLORD / BROKER
-            </span>
-          </div>
+            Manage Subscription
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+          <p className="text-[14px] font-medium text-[#F59E0B]">LANDLORD / BROKER</p>
         </div>
       </div>
     </div>
@@ -258,30 +172,23 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Desktop Fixed Sidebar */}
-      <aside className="hidden lg:block fixed left-0 top-0 z-40 h-screen w-[320px]">
-        {sidebarContent}
-      </aside>
+      <aside className="fixed left-0 top-0 z-40 hidden h-screen w-[280px] lg:block print:hidden">{content}</aside>
 
-      {/* Mobile Drawer Sidebar */}
       {isMobileSidebarOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
-            onClick={() => setMobileSidebarOpen(false)}
-          />
-          <aside className="relative z-50 h-screen w-[320px] shadow-2xl animate-in slide-in-from-left duration-200">
-            {sidebarContent}
-          </aside>
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-slate-900/50" onClick={close} />
+          <aside className="relative h-dvh w-[280px] shadow-2xl">{content}</aside>
         </div>
       )}
 
-      {/* Logout Confirmation Modal */}
       {logoutModalOpen && (
         <LogoutModal
-          isOpen={logoutModalOpen}
+          isOpen
           onClose={() => setLogoutModalOpen(false)}
-          onConfirm={handleLogout}
+          onConfirm={async () => {
+            setLogoutModalOpen(false);
+            await logout();
+          }}
         />
       )}
     </>

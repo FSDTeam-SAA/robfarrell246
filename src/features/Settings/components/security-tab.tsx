@@ -1,164 +1,152 @@
 "use client";
 
-import React from "react";
-import { ShieldCheck, Laptop, Smartphone } from "lucide-react";
-import { SecurityFormData, ActiveSession } from "../types/settings.types";
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
 
-interface SecurityTabProps {
-  security: SecurityFormData;
-  setSecurity: React.Dispatch<React.SetStateAction<SecurityFormData>>;
-  sessions: ActiveSession[];
-  onRevokeSession: (sessionId: string) => void;
-  onSubmit: (e: React.FormEvent) => void;
-  isSaving?: boolean;
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { formatRelativeTime } from "@/lib/utils";
+import type { UserProfile } from "@/types/user.types";
+import { deviceName } from "../api/settings.api";
+import { useSecuritySettings } from "../hooks/use-settings";
+import { fieldInput, fieldLabel, primaryButton, SettingsCard, SettingsRow } from "./settings-ui";
+
+export function SecurityTab({ user }: { user: UserProfile }) {
+  const { sessions, revoke, password } = useSecuritySettings();
+  const [isChanging, setIsChanging] = useState(false);
+
+  return (
+    <>
+      <SettingsCard title="Password & Authentication">
+        <SettingsRow
+          title="Account Password"
+          text={
+            user.passwordChangedAt
+              ? `Last changed ${formatRelativeTime(user.passwordChangedAt).replace(/^[JY]/, (c) => c.toLowerCase())}`
+              : "Not changed since you joined"
+          }
+          action={
+            <button
+              type="button"
+              onClick={() => setIsChanging(true)}
+              className="h-11 cursor-pointer rounded-[2px] bg-[#DBEAFE] px-6 text-[16px] font-medium text-[#475569] transition hover:bg-[#BFDBFE]"
+            >
+              Change Password
+            </button>
+          }
+        />
+      </SettingsCard>
+
+      <SettingsCard title="Active Sessions">
+        {sessions.isLoading ? (
+          <p className="py-6 text-center text-[14px] text-[#475569]">Loading your devices...</p>
+        ) : sessions.isError ? (
+          <p className="py-6 text-center text-[14px] text-[#475569]">
+            {sessions.error.message || "Failed to load your devices."}{" "}
+            <button type="button" onClick={() => sessions.refetch()} className="cursor-pointer text-[#2563EB] underline">
+              Retry
+            </button>
+          </p>
+        ) : !sessions.data?.length ? (
+          <p className="py-6 text-center text-[14px] text-[#475569]">
+            No devices to show. Sign in again to see this device here.
+          </p>
+        ) : (
+          sessions.data.map((session) => (
+            <SettingsRow
+              key={session._id}
+              title={deviceName(session.userAgent)}
+              text={
+                session.isCurrent ? (
+                  <span className="text-[#16A34A]">Active Current Session</span>
+                ) : (
+                  `Last active: ${formatRelativeTime(session.lastUsedAt)}`
+                )
+              }
+              action={
+                <div className="flex items-center gap-5 text-[16px] text-[#64748B]">
+                  {session.ip && <span>IP: {session.ip}</span>}
+                  {!session.isCurrent && (
+                    <button
+                      type="button"
+                      disabled={revoke.isPending}
+                      onClick={() => revoke.mutate(session._id)}
+                      className="cursor-pointer text-[14px] font-medium text-[#DC2626] hover:underline disabled:opacity-60"
+                    >
+                      Sign Out
+                    </button>
+                  )}
+                </div>
+              }
+            />
+          ))
+        )}
+      </SettingsCard>
+
+      {isChanging && (
+        <ChangePasswordDialog
+          isSaving={password.isPending}
+          onClose={() => setIsChanging(false)}
+          onSave={(oldPassword, newPassword) =>
+            password.mutate({ oldPassword, newPassword }, { onSuccess: () => setIsChanging(false) })
+          }
+        />
+      )}
+    </>
+  );
 }
 
-export function SecurityTab({
-  security,
-  setSecurity,
-  sessions,
-  onRevokeSession,
-  onSubmit,
-  isSaving = false,
-}: SecurityTabProps) {
+function ChangePasswordDialog({
+  isSaving,
+  onClose,
+  onSave,
+}: {
+  isSaving: boolean;
+  onClose: () => void;
+  onSave: (oldPassword: string, newPassword: string) => void;
+}) {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (next.length < 6) return void toast.error("The new password must be at least 6 characters.");
+    if (next !== confirm) return void toast.error("The new passwords do not match.");
+    if (next === current) return void toast.error("Choose a password you are not using now.");
+    onSave(current, next);
+  };
+
+  const fields = [
+    { label: "Current Password", value: current, set: setCurrent, autoComplete: "current-password" },
+    { label: "New Password", value: next, set: setNext, autoComplete: "new-password" },
+    { label: "Confirm New Password", value: confirm, set: setConfirm, autoComplete: "new-password" },
+  ];
+
   return (
-    <div className="w-full bg-white rounded-lg border border-neutral-200 shadow-xs overflow-hidden">
-      <div className="px-6 py-4 border-b border-neutral-200 flex justify-between items-center bg-white">
-        <h2 className="text-[#0f172a] text-xl font-semibold font-['Montserrat']">
-          Security & Active Sessions
-        </h2>
-      </div>
-
-      <form onSubmit={onSubmit} className="p-6 md:p-8 space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="flex flex-col gap-2">
-            <label className="text-[#0f172a] text-sm font-semibold font-['Montserrat']">
-              Current Password
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-[480px] rounded-[8px]">
+        <DialogTitle className="text-[20px] font-bold text-[#0F172A]">Change Password</DialogTitle>
+        <p className="mt-2 text-[14px] leading-snug text-[#475569]">Your other devices will be signed out.</p>
+        <form onSubmit={submit} className="mt-5 flex flex-col gap-4">
+          {fields.map((field, index) => (
+            <label key={field.label} className="flex flex-col gap-2">
+              <span className={fieldLabel}>{field.label}</span>
+              <input
+                required
+                autoFocus={index === 0}
+                type="password"
+                value={field.value}
+                autoComplete={field.autoComplete}
+                onChange={(event) => field.set(event.target.value)}
+                className={fieldInput}
+              />
             </label>
-            <input
-              type="password"
-              value={security.currentPassword}
-              onChange={(e) =>
-                setSecurity((prev) => ({ ...prev, currentPassword: e.target.value }))
-              }
-              placeholder="••••••••••••"
-              className="p-3.5 bg-white rounded-sm border border-[#94a3b8]/60 text-sm font-medium font-['Montserrat'] outline-none focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb]"
-            />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <label className="text-[#0f172a] text-sm font-semibold font-['Montserrat']">
-              New Password
-            </label>
-            <input
-              type="password"
-              value={security.newPassword}
-              onChange={(e) =>
-                setSecurity((prev) => ({ ...prev, newPassword: e.target.value }))
-              }
-              placeholder="••••••••••••"
-              className="p-3.5 bg-white rounded-sm border border-[#94a3b8]/60 text-sm font-medium font-['Montserrat'] outline-none focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb]"
-            />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <label className="text-[#0f172a] text-sm font-semibold font-['Montserrat']">
-              Confirm Password
-            </label>
-            <input
-              type="password"
-              value={security.confirmPassword}
-              onChange={(e) =>
-                setSecurity((prev) => ({ ...prev, confirmPassword: e.target.value }))
-              }
-              placeholder="••••••••••••"
-              className="p-3.5 bg-white rounded-sm border border-[#94a3b8]/60 text-sm font-medium font-['Montserrat'] outline-none focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb]"
-            />
-          </div>
-        </div>
-
-        {/* 2FA Card */}
-        <div className="p-4 bg-slate-50 border border-slate-200 rounded-sm flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <ShieldCheck className="size-6 text-green-600" />
-            <div>
-              <h4 className="text-sm font-semibold text-slate-900 font-['Montserrat']">
-                Two-Factor Authentication (2FA)
-              </h4>
-              <p className="text-xs text-slate-500 font-['Montserrat']">
-                Secure your brokerage data by requiring a verification code on login.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              setSecurity((prev) => ({
-                ...prev,
-                twoFactorEnabled: !prev.twoFactorEnabled,
-              }))
-            }
-            className={`px-4 py-1.5 rounded text-xs font-semibold font-['Montserrat'] transition cursor-pointer ${
-              security.twoFactorEnabled
-                ? "bg-green-100 text-green-700 border border-green-300"
-                : "bg-slate-200 text-slate-700"
-            }`}
-          >
-            {security.twoFactorEnabled ? "Enabled" : "Disabled"}
+          ))}
+          <button type="submit" disabled={isSaving} className={`${primaryButton} mt-2`}>
+            {isSaving ? "Saving..." : "Save New Password"}
           </button>
-        </div>
-
-        {/* Active Sessions */}
-        <div className="space-y-3">
-          <h4 className="text-sm font-semibold text-slate-900 font-['Montserrat']">
-            Current Active Devices
-          </h4>
-          <div className="divide-y divide-slate-100 border border-slate-200 rounded-sm overflow-hidden">
-            {sessions.map((sess) => (
-              <div
-                key={sess.id}
-                className="p-3.5 flex items-center justify-between bg-white text-xs"
-              >
-                <div className="flex items-center gap-3">
-                  {sess.device.includes("Phone") ? (
-                    <Smartphone className="size-4 text-slate-400" />
-                  ) : (
-                    <Laptop className="size-4 text-blue-600" />
-                  )}
-                  <div>
-                    <p className="font-semibold text-slate-800">
-                      {sess.device} - {sess.location}
-                    </p>
-                    <p className="text-slate-400">{sess.browser}</p>
-                  </div>
-                </div>
-
-                {sess.isCurrent ? (
-                  <span className="text-green-600 font-semibold">Online</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onRevokeSession(sess.id)}
-                    className="text-red-600 hover:underline cursor-pointer"
-                  >
-                    Revoke
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex justify-end pt-2">
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="px-8 py-3.5 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-sm text-base font-medium font-['Montserrat'] transition shadow-xs cursor-pointer disabled:opacity-60"
-          >
-            {isSaving ? "Updating..." : "Update Security Settings"}
-          </button>
-        </div>
-      </form>
-    </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,117 +1,109 @@
-import { DashboardMetric } from "../types/dashboard.types";
-import type { ProjectItem } from "@/features/Project/types/project.types";
-import type { PropertyReport } from "../components/property-report-status";
-import type { TenantMatch } from "../components/top-tenant-cards";
-import type { ActivityItem } from "../components/recent-activity";
 import type { NotificationDto } from "@/features/Notifications/types/notification.types";
-import type { AiConcept, AiCostEstimate } from "@/features/Project/types/project.types";
+import type { AiRunsResponse, ProjectItem } from "@/features/Project/types/project.types";
+import { formatUsdRange, isFiniteNumber } from "@/lib/format";
 import { formatRelativeTime } from "@/lib/utils";
+import type { ActivityItem } from "../components/recent-activity";
+import type { TenantMatch } from "../components/top-tenant-cards";
+import type { DashboardMetric } from "../types/dashboard.types";
 
-const CONCEPT_IMAGES = [
-  "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600&h=380&fit=crop",
-  "https://images.unsplash.com/photo-1518611012118-696072aa579a?w=600&h=380&fit=crop",
-  "https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=600&h=380&fit=crop",
-];
+const TREND_DAYS = 30;
+const DAY = 86_400_000;
 
-const usd = (n: number) => (n >= 1000 ? `$${Math.round(n / 1000)}k` : `$${n}`);
+/** How many items existed at the end of each of the last 30 days. */
+export function cumulativeTrend(dates: string[], now = Date.now()): number[] {
+  const times = dates.map((date) => new Date(date).getTime()).filter(Number.isFinite);
+  return Array.from({ length: TREND_DAYS }, (_, index) => {
+    const end = now - (TREND_DAYS - 1 - index) * DAY;
+    return times.filter((time) => time <= end).length;
+  });
+}
+
+const inMonth = (value: string | null | undefined, now: Date) => {
+  if (!value) return false;
+  const date = new Date(value);
+  return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
+};
 
 export function buildMetrics(input: {
   projects: ProjectItem[];
+  runs: AiRunsResponse["runs"];
   totalRuns: number;
-  completedRuns: number;
   creditBalance: number;
+  creditAllowance: number;
+  creditHistory: number[];
 }): DashboardMetric[] {
-  const { projects, totalRuns, completedRuns, creditBalance } = input;
+  const { projects, runs, totalRuns, creditBalance, creditAllowance, creditHistory } = input;
   const now = new Date();
-  const thisMonth = projects.filter((p) => {
-    const d = new Date(p.createdAt);
-    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  }).length;
-  const completed = projects.filter((p) => p.status === "Completed").length;
-  const inProgress = projects.filter((p) => p.status === "In Progress").length;
+  const active = projects.filter((p) => p.status !== "Completed");
+  const reports = projects.flatMap((p) => (p.insight?.completedAt ? [p.insight.completedAt] : []));
+  const thisMonth = (dates: string[]) => dates.filter((date) => inMonth(date, now)).length;
 
   return [
     {
       title: "Total Properties",
       value: String(projects.length),
-      tag: `+${thisMonth} this month`,
-      tagVariant: "indigo",
+      tag: `+${thisMonth(projects.map((p) => p.createdAt))} this month`,
       subtitle: "Spaces under active spatial modeling",
-      iconName: "Building2",
-      iconColor: "blue",
-      sparklineColor: "blue",
+      icon: "metric-properties",
+      tone: "blue",
+      trend: cumulativeTrend(projects.map((p) => p.createdAt)),
     },
     {
       title: "Active Projects",
-      value: String(projects.length - completed),
-      tag: `${inProgress} in progress`,
-      tagVariant: "indigo",
-      iconName: "FolderKanban",
-      iconColor: "blue",
-      sparklineColor: "blue",
+      value: String(active.length),
+      tag: `${active.filter((p) => p.status === "Draft").length} ready for analysis`,
+      icon: "metric-projects",
+      tone: "blue",
+      trend: cumulativeTrend(active.map((p) => p.createdAt)),
     },
     {
       title: "AI Analyses",
       value: String(totalRuns),
-      tag: `${completedRuns} completed`,
-      tagVariant: "indigo",
-      iconName: "Sparkles",
-      iconColor: "blue",
-      sparklineColor: "blue",
+      tag: `+${thisMonth(runs.map((run) => run.createdAt))} this month`,
+      icon: "metric-analyses",
+      tone: "blue",
+      trend: cumulativeTrend(runs.map((run) => run.createdAt)),
     },
     {
       title: "Reports Generated",
-      value: String(completed),
-      tag: `${completed} ready`,
-      tagVariant: "green",
+      value: String(reports.length),
+      tag: `${thisMonth(reports)} this month`,
       subtitle: "Formatted for pitch presentations",
-      iconName: "FileCheck",
-      iconColor: "green",
-      sparklineColor: "green",
+      icon: "metric-reports",
+      tone: "green",
+      trend: cumulativeTrend(reports),
     },
     {
       title: "AI Credits",
       value: creditBalance.toLocaleString("en-US"),
-      tag: "available balance",
-      tagVariant: "amber",
-      linkText: "Manage Credits & Ledger",
-      iconName: "Coins",
-      iconColor: "amber",
-      sparklineColor: "amber",
+      tag: `of ${creditAllowance.toLocaleString("en-US")} available`,
+      link: { label: "Manage Credits & Ledger", href: "/Credit" },
+      icon: "coin-outline",
+      tone: "amber",
+      trend: creditHistory,
     },
   ];
 }
 
-export function toPropertyReports(projects: ProjectItem[]): PropertyReport[] {
-  return projects.slice(0, 8).map((p) => ({
-    id: p.id,
-    name: p.name,
-    code: `PRP-${p.id.slice(-4).toUpperCase()}`,
-    location: p.market,
-    created: new Date(p.createdAt).toLocaleDateString("en-US", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    }),
-    fitScore: null,
-    status: p.status,
-  }));
-}
-
-export function toTenantMatches(
-  concepts: AiConcept[] | undefined,
-  cost: AiCostEstimate | undefined,
-  address: string,
-): TenantMatch[] {
-  return (concepts ?? []).slice(0, 3).map((c, i) => ({
-    id: c.concept_id,
-    rank: `Rank #${i + 1} Match`,
-    title: c.name,
-    address,
-    capex: cost ? `${usd(cost.low_usd)} - ${usd(cost.high_usd)}` : "—",
-    fitScore: Math.round(c.score),
-    imageUrl: CONCEPT_IMAGES[i % CONCEPT_IMAGES.length],
-  }));
+/** Best-scoring properties, each with its #1 concept. */
+export function toTenantMatches(projects: ProjectItem[]): TenantMatch[] {
+  return projects
+    .filter((p) => p.insight?.topConcept && p.insight.fitScore !== null)
+    .sort((a, b) => (b.insight?.fitScore ?? 0) - (a.insight?.fitScore ?? 0))
+    .slice(0, 3)
+    .map((p) => {
+      const cost = p.insight?.cost;
+      const low = cost?.baseLowUsd ?? cost?.lowUsd;
+      const high = cost?.baseHighUsd ?? cost?.highUsd;
+      return {
+        id: p.id,
+        title: p.topConcept,
+        address: p.address,
+        capex: isFiniteNumber(low) && isFiniteNumber(high) ? formatUsdRange(low, high) : "—",
+        fitScore: p.insight?.fitScore ?? 0,
+        imageUrl: p.imageUrl,
+      };
+    });
 }
 
 export function toActivities(notifications: NotificationDto[] | undefined): ActivityItem[] {

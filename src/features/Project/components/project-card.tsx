@@ -1,23 +1,29 @@
 "use client";
 
-import { ArrowRight, MapPin, Trash2 } from "lucide-react";
+import { ArrowRight, FolderOpen, MapPin, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 
+import { MaskIcon } from "@/components/shared/asset-icon";
 import { ProjectItem } from "../types/project.types";
 
 interface ProjectCardProps {
   project: ProjectItem;
-  onDelete?: (id: string) => void;
+  /** Asks for the delete; the page shows the confirmation. */
+  onDelete?: (project: ProjectItem) => void;
 }
 
 export function ProjectCard({ project, onDelete }: ProjectCardProps) {
+  const href = project.status === "Draft" ? `/NewAnalysis?id=${project.id}` : `/Project/${project.id}`;
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-[8px] border border-[#CBD5E1] bg-bg-canvas">
       <div className="relative h-[220px] w-full sm:h-[240px] xl:h-[280px]">
         <Image
           src={project.imageUrl}
           alt={project.name}
+          // Only Cloudinary is set up in next.config.ts; next/image throws on any other host.
+          unoptimized={!project.imageUrl.startsWith("https://res.cloudinary.com/")}
           fill
           sizes="(min-width: 1280px) 33vw, (min-width: 768px) 50vw, 100vw"
           className="object-cover"
@@ -44,20 +50,7 @@ export function ProjectCard({ project, onDelete }: ProjectCardProps) {
               <span className="truncate">{project.address}</span>
             </p>
           </div>
-          {onDelete && (
-            <button
-              type="button"
-              aria-label={`Delete ${project.name}`}
-              onClick={() => {
-                if (window.confirm(`Delete "${project.name}"? This cannot be undone.`)) {
-                  onDelete(project.id);
-                }
-              }}
-              className="shrink-0 rounded p-1 text-[#475569] transition hover:bg-red-50 hover:text-red-600 cursor-pointer"
-            >
-              <Trash2 className="h-5 w-5" />
-            </button>
-          )}
+          <CardMenu href={href} name={project.name} onDelete={onDelete && (() => onDelete(project))} />
         </div>
 
         <div className="my-1 h-px w-full bg-[#CBD5E1]" />
@@ -76,7 +69,7 @@ export function ProjectCard({ project, onDelete }: ProjectCardProps) {
         <div className="h-px w-full bg-[#CBD5E1]" />
 
         <Link
-          href={project.status === "Draft" ? `/NewAnalysis?id=${project.id}` : `/Project/${project.id}`}
+          href={href}
           className="mt-1 flex h-[52px] items-center justify-center gap-2.5 rounded-[2px] bg-text-brand px-8 text-[16px] font-medium text-bg-canvas transition hover:bg-blue-700"
         >
           {project.status === "Draft" ? "Continue Analysis Setup" : "Open Analysis Workspace"}
@@ -84,5 +77,51 @@ export function ProjectCard({ project, onDelete }: ProjectCardProps) {
         </Link>
       </div>
     </article>
+  );
+}
+
+const menuItem = "flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-[14px] transition";
+
+function CardMenu({ href, name, onDelete }: { href: string; name: string; onDelete?: () => void }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <div
+      className="relative shrink-0"
+      onKeyDown={(event) => event.key === "Escape" && setIsOpen(false)}
+    >
+      <button
+        type="button"
+        aria-label={`Options for ${name}`}
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] text-[#475569] transition hover:bg-[#E2E8F0]"
+      >
+        <MaskIcon name="more" size={24} className="rotate-90" />
+      </button>
+      {isOpen && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)} />
+          <div className="absolute right-0 top-[calc(100%+4px)] z-20 w-[190px] rounded-[8px] bg-white py-2 shadow-[0_8px_30px_rgba(15,23,42,0.18)]">
+            <Link href={href} className={`${menuItem} text-[#475569] hover:bg-[#F1F5F9]`}>
+              <FolderOpen className="h-4 w-4" aria-hidden="true" />
+              Open
+            </Link>
+            {onDelete && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  onDelete();
+                }}
+                className={`${menuItem} text-[#DC2626] hover:bg-[#FEF2F2]`}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                Delete
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
   );
 }

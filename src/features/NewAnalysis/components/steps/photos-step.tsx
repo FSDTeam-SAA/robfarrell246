@@ -9,31 +9,40 @@ import type { UploadedAsset } from "../../types/analysis.types";
 import type { StepProps } from "./step-props";
 import { Divider, StepCard, StepCardBody, StepCardHeader } from "../wizard-ui";
 
-const MAX_BYTES = 25 * 1024 * 1024;
+/** Same limits as the upload API. */
+const MB = 1024 * 1024;
+const MAX_PHOTO_MB = 20;
+const MAX_PLAN_MB = 25;
+const MAX_ADDITIONAL = 10;
 const IMAGE_TYPES = ["image/jpeg", "image/png"];
 const PLAN_ACCEPT = ".pdf,.png,.jpg,.jpeg,.dwg,.dxf";
 
-function toAssets(files: FileList | File[], accept: (file: File) => boolean): UploadedAsset[] {
+function toAssets(files: FileList | File[], accept: (file: File) => boolean, maxMb: number): UploadedAsset[] {
   const out: UploadedAsset[] = [];
   for (const file of Array.from(files)) {
     if (!accept(file)) {
       toast.error(`${file.name}: unsupported file type.`);
       continue;
     }
-    if (file.size > MAX_BYTES) {
-      toast.error(`${file.name} is larger than 25MB.`);
+    if (file.size > maxMb * MB) {
+      toast.error(`${file.name} is larger than ${maxMb}MB.`);
       continue;
     }
     out.push({
       id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2, 7)}`,
       name: file.name,
       size: file.size,
-      type: file.type,
       url: URL.createObjectURL(file),
+      file,
     });
   }
   return out;
 }
+
+/** Frees a local preview; stored files have nothing to free. */
+const release = (asset: UploadedAsset) => {
+  if (asset.file) URL.revokeObjectURL(asset.url);
+};
 
 const isImage = (file: File) => IMAGE_TYPES.includes(file.type);
 const isPlan = (file: File) => isImage(file) || /\.(pdf|dwg|dxf)$/i.test(file.name);
@@ -46,11 +55,13 @@ function DropZone({
   onFiles,
   multiple,
   accept,
+  hint,
   className,
 }: {
   onFiles: (files: FileList) => void;
   multiple?: boolean;
   accept: string;
+  hint: string;
   className?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -80,7 +91,7 @@ function DropZone({
     >
       <CloudUpload className="size-9 text-[#475569]" strokeWidth={1.5} />
       <span className="text-[18px] font-semibold text-[#0F172A]">Upload files or drag and drop</span>
-      <span className="text-[12px] text-[#475569]">Supports high-res JPG, PNG up to 25MB each</span>
+      <span className="text-[12px] text-[#475569]">{hint}</span>
       <input
         ref={inputRef}
         type="file"
@@ -163,27 +174,28 @@ export function PhotosStep({ form, update }: StepProps) {
   const [preview, setPreview] = useState<UploadedAsset | null>(null);
 
   const remove = (key: "mainPhotos" | "additionalPhotos" | "floorPlans", id: string) => {
-    const item = form[key].find((a) => a.id === id);
-    if (item) URL.revokeObjectURL(item.url);
+    form[key].filter((a) => a.id === id).forEach(release);
     update({ [key]: form[key].filter((a) => a.id !== id) });
   };
 
   const setMain = (files: FileList) => {
-    const [first] = toAssets(files, isImage);
+    const [first] = toAssets(files, isImage, MAX_PHOTO_MB);
     if (!first) return;
-    form.mainPhotos.forEach((a) => URL.revokeObjectURL(a.url));
+    form.mainPhotos.forEach(release);
     update({ mainPhotos: [first] });
   };
 
   const addAdditional = (files: FileList) => {
-    const assets = toAssets(files, isImage);
-    if (assets.length) update({ additionalPhotos: [...form.additionalPhotos, ...assets] });
+    const assets = [...form.additionalPhotos, ...toAssets(files, isImage, MAX_PHOTO_MB)];
+    if (assets.length > MAX_ADDITIONAL) toast.error(`Up to ${MAX_ADDITIONAL} additional photos can be added.`);
+    assets.slice(MAX_ADDITIONAL).forEach(release);
+    update({ additionalPhotos: assets.slice(0, MAX_ADDITIONAL) });
   };
 
   const setPlan = (files: FileList) => {
-    const [first] = toAssets(files, isPlan);
+    const [first] = toAssets(files, isPlan, MAX_PLAN_MB);
     if (!first) return;
-    form.floorPlans.forEach((a) => URL.revokeObjectURL(a.url));
+    form.floorPlans.forEach(release);
     update({ floorPlans: [first] });
   };
 
@@ -199,8 +211,13 @@ export function PhotosStep({ form, update }: StepProps) {
         <StepCardBody>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="flex flex-col gap-4">
-              <p className="text-[16px] text-[#0F172A]">Property Upload main photo (JPG, PNG)</p>
-              <DropZone onFiles={setMain} accept="image/jpeg,image/png" className="min-h-[270px]" />
+              <p className="text-[16px] font-semibold text-[#0F172A]">Property Upload main photo (JPG, PNG)</p>
+              <DropZone
+                onFiles={setMain}
+                accept="image/jpeg,image/png"
+                hint={`Supports high-res JPG, PNG up to ${MAX_PHOTO_MB}MB each`}
+                className="min-h-[270px]"
+              />
               <Thumbnails
                 items={form.mainPhotos}
                 onRemove={(id) => remove("mainPhotos", id)}
@@ -208,8 +225,14 @@ export function PhotosStep({ form, update }: StepProps) {
               />
             </div>
             <div className="flex flex-col gap-4">
-              <p className="text-[16px] text-[#0F172A]">Upload Additional Photos (Optional)</p>
-              <DropZone onFiles={addAdditional} multiple accept="image/jpeg,image/png" className="min-h-[270px]" />
+              <p className="text-[16px] font-semibold text-[#0F172A]">Upload Additional Photos (Optional)</p>
+              <DropZone
+                onFiles={addAdditional}
+                multiple
+                accept="image/jpeg,image/png"
+                hint={`Supports high-res JPG, PNG up to ${MAX_PHOTO_MB}MB each`}
+                className="min-h-[270px]"
+              />
               <Thumbnails
                 items={form.additionalPhotos}
                 onRemove={(id) => remove("additionalPhotos", id)}
@@ -228,7 +251,12 @@ export function PhotosStep({ form, update }: StepProps) {
             <span className="rounded-[2px] bg-[#F1F5F9] px-8 py-3 text-[16px] font-medium text-[#64748B]">Optional</span>
           </div>
 
-          <DropZone onFiles={setPlan} accept={PLAN_ACCEPT} className="min-h-[270px]" />
+          <DropZone
+            onFiles={setPlan}
+            accept={PLAN_ACCEPT}
+            hint={`Supports PDF, DWG, DXF, JPG, PNG up to ${MAX_PLAN_MB}MB`}
+            className="min-h-[270px]"
+          />
 
           {plan && (
             <div className="flex flex-wrap items-center gap-4 rounded-[4px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
@@ -237,7 +265,7 @@ export function PhotosStep({ form, update }: StepProps) {
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className="truncate text-[18px] font-semibold text-[#0F172A]">{plan.name}</p>
-                <p className="text-[14px] text-[#475569]">{formatSize(plan.size)} • Uploaded</p>
+                <p className="text-[14px] text-[#475569]">{formatSize(plan.size)} • {plan.file ? "Ready to upload" : "Uploaded"}</p>
               </div>
               <button
                 type="button"

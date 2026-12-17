@@ -1,15 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
-import { CheckCircle2, Coins, Loader2, Sparkles, Store, X, XCircle } from "lucide-react";
+import { CheckCircle2, Coins, ImageIcon, Loader2, Sparkles, Store, X, XCircle } from "lucide-react";
+
+import { toast } from "sonner";
 
 import { CONCEPT_CATALOG, ESTIMATED_CONCEPT_CREDITS } from "../../api/analysis.options";
 import { parseAddress } from "../../api/analysis.api";
 import type { AnalysisFormData, ConceptCardData } from "../../types/analysis.types";
 import { PrimaryButton, SelectInput, StepCard } from "../wizard-ui";
 
-function ConceptCard({ concept, rank, onOpen }: { concept: ConceptCardData; rank: number; onOpen: () => void }) {
+function ConceptCard({
+  concept,
+  rank,
+  onOpen,
+  imageNote,
+}: {
+  concept: ConceptCardData;
+  rank: number;
+  onOpen: () => void;
+  imageNote: string;
+}) {
   const rows: [string, string, string][] = [
     ["Market Demand:", concept.marketDemand, "text-[#0F172A]"],
     ["Space Compatibility:", concept.spaceCompatibility, "text-[#16A34A]"],
@@ -20,7 +31,19 @@ function ConceptCard({ concept, rank, onOpen }: { concept: ConceptCardData; rank
   return (
     <article className="flex min-w-0 flex-col overflow-hidden rounded-[8px] border border-[#CBD5E1] bg-[#F8FAFC]">
       <div className="relative h-[280px] w-full p-4">
-        <Image src={concept.imageUrl} alt={concept.name} fill sizes="(max-width: 1280px) 100vw, 33vw" className="object-cover" />
+        {concept.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={concept.imageUrl}
+            alt={`AI rendering: ${concept.name}`}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#E2E8F0] px-6 text-center text-[14px] text-[#475569]">
+            <ImageIcon className="size-8 text-[#94A3B8]" aria-hidden="true" />
+            {imageNote}
+          </div>
+        )}
         <div className="relative flex items-center justify-between gap-2">
           <span className="rounded-[6px] bg-[#0F172A] px-2 py-1 text-[14px] font-medium text-white">#{rank} Concept</span>
           <span className="rounded-[6px] bg-[#F0FDF4] px-2 py-1 text-[14px] font-medium text-[#15803D]">
@@ -172,10 +195,12 @@ function GenerateConceptModal({
 interface RecommendationsStepProps {
   form: AnalysisFormData;
   concepts: ConceptCardData[];
-  onOpenWorkspace: () => void;
+  onOpenWorkspace: (conceptId: string) => void;
   onGenerate: (conceptId: string) => Promise<unknown>;
   isGenerating: boolean;
   creditBalance: number;
+  isRendering: boolean;
+  hasMainPhoto: boolean;
 }
 
 export function RecommendationsStep({
@@ -185,6 +210,8 @@ export function RecommendationsStep({
   onGenerate,
   isGenerating,
   creditBalance,
+  isRendering,
+  hasMainPhoto,
 }: RecommendationsStepProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const { street, city } = parseAddress(form.address);
@@ -221,7 +248,19 @@ export function RecommendationsStep({
           {concepts.length ? (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {concepts.map((concept, index) => (
-                <ConceptCard key={concept.conceptId} concept={concept} rank={index + 1} onOpen={onOpenWorkspace} />
+                <ConceptCard
+                  key={concept.conceptId}
+                  concept={concept}
+                  rank={index + 1}
+                  onOpen={() => onOpenWorkspace(concept.conceptId)}
+                  imageNote={
+                    !hasMainPhoto
+                      ? "Add a main photo to get AI renderings"
+                      : isRendering && index < 3
+                        ? "AI rendering in progress..."
+                        : "Create this rendering in the workspace"
+                  }
+                />
               ))}
             </div>
           ) : (
@@ -233,7 +272,11 @@ export function RecommendationsStep({
         </div>
       </StepCard>
 
-      <PrimaryButton onClick={onOpenWorkspace}>Explore Potential Corporate Tenants</PrimaryButton>
+      <PrimaryButton
+        onClick={() => toast.info("Corporate tenant matching needs a brand database, which is not connected yet.")}
+      >
+        Explore Potential Corporate Tenants
+      </PrimaryButton>
 
       <GenerateConceptModal
         open={modalOpen}

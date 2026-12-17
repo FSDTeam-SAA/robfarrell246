@@ -41,13 +41,31 @@ export interface CreditUsageResponse {
   };
 }
 
+export interface CreditLedgerDto {
+  _id: string;
+  type: "usage" | "purchase";
+  /** AI module; only on "usage" rows. */
+  module?: string;
+  date: string;
+  /** Signed: negative for AI runs, positive for purchases. */
+  credits: number;
+  /** null on purchases made before the balance was recorded. */
+  balanceAfter: number | null;
+  project: { _id: string; name?: string } | null;
+}
+
+export interface CreditLedgerResponse {
+  entries: CreditLedgerDto[];
+  paginationInfo: CreditUsageResponse["paginationInfo"];
+}
+
 export interface LedgerEntry {
   id: string;
   date: string;
   activity: string;
   project: string;
-  delta: string;
-  remainingBalance: number;
+  credits: number;
+  balanceAfter: number | null;
 }
 
 export interface CreditPackage {
@@ -56,7 +74,6 @@ export interface CreditPackage {
   credits: number;
   price: number;
   priceDisplay: string;
-  isEnterprise?: boolean;
 }
 
 export interface CheckoutSession {

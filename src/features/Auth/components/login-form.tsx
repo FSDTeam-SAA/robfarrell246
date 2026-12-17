@@ -110,10 +110,10 @@ export function LoginForm() {
       </button>
 
       {/* Divider */}
-      <div className="self-stretch h-px bg-slate-200 my-2"></div>
+      <div className="self-stretch h-px bg-[#64748B] my-2"></div>
 
       {/* Don't have an account yet? CREATE ACCOUNT */}
-      <div className="self-stretch text-center sm:text-left">
+      <div className="self-stretch text-center">
         <span className="text-text-secondary text-sm font-medium font-['Montserrat']">
           Don&apos;t have an account yet?{" "}
         </span>

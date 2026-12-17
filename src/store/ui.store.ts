@@ -11,8 +11,6 @@ interface UIState {
   setMobileSidebarOpen: (open: boolean) => void;
   selectedTimeRange: TimeRangeType;
   setTimeRange: (range: TimeRangeType) => void;
-  /** Reference value used only to draw the sidebar credit progress bar. */
-  maxCredits: number;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -23,5 +21,4 @@ export const useUIStore = create<UIState>((set) => ({
   setMobileSidebarOpen: (open) => set({ isMobileSidebarOpen: open }),
   selectedTimeRange: "30d",
   setTimeRange: (range) => set({ selectedTimeRange: range }),
-  maxCredits: 100,
 }));

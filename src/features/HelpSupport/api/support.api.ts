@@ -8,6 +8,7 @@ import {
   TicketDto,
   TicketMessage,
   TicketReplyDto,
+  TicketStatusLabel,
   TicketSummary,
 } from "../types/support.types";
 
@@ -53,63 +54,45 @@ function userName(user: TicketDto["user"] | TicketReplyDto["sender"], fallback: 
   return typeof user === "object" && user?.name ? user.name : fallback;
 }
 
-function toMessage(
-  id: string,
-  authorName: string,
-  isSupport: boolean,
-  createdAt: string,
-  content: string,
-  ownerRole: string,
-): TicketMessage {
-  return {
-    id,
-    author: isSupport ? "Support Team" : authorName,
-    role: isSupport
-      ? "Commercial Support"
-      : ownerRole === "TENANT"
-        ? "Tenant / Business Owner"
-        : "Broker / Landlord",
-    roleType: isSupport ? "support" : "user",
-    timestamp: formatDateTime(createdAt),
-    avatarText: isSupport ? "ST" : initials(authorName),
-    avatarBg: isSupport ? "bg-blue-600 text-white" : "bg-slate-900 text-white",
-    content,
-  };
+function roleLabel(role: string) {
+  return role === "TENANT" ? "Tenant / Business Owner" : "Broker / Landlord";
 }
 
-function statusLabel(status: TicketDto["status"]): "In Review" | "Resolved" {
+function statusLabel(status: TicketDto["status"]): TicketStatusLabel {
   return status === "RESOLVED" || status === "CLOSED" ? "Resolved" : "In Review";
 }
 
+/** Older tickets carry the project as a first line of the description. */
+function projectAndText(dto: TicketDto) {
+  const legacy = /^Project: (.+)\n\n/.exec(dto.description);
+  return {
+    project: dto.projectName || legacy?.[1] || "General Inquiry",
+    text: legacy ? dto.description.slice(legacy[0].length) : dto.description,
+  };
+}
+
 export function toTicketSummary(dto: TicketDto): TicketSummary {
-  const last = dto.replies?.[dto.replies.length - 1];
   return {
     id: dto._id,
     ticketNumber: dto.ticketNumber,
     subject: dto.subject,
-    project: "General",
+    project: projectAndText(dto).project,
     topic: topicLabel(dto),
     status: statusLabel(dto.status),
-    lastUpdated: formatDateTime(last?.createdAt ?? dto.updatedAt ?? dto.createdAt),
+    lastUpdated: formatDateTime(dto.updatedAt ?? dto.createdAt),
   };
 }
 
 export function toTicketData(dto: TicketDto): TicketData {
+  const owner = typeof dto.user === "object" ? dto.user : null;
   const ownerName = userName(dto.user, "You");
-  const ownerRole = typeof dto.user === "object" ? (dto.user.role ?? "") : "";
-  const messages: TicketMessage[] = [
-    toMessage(`${dto._id}-0`, ownerName, false, dto.createdAt, dto.description, ownerRole),
-    ...(dto.replies ?? []).map((reply, index) =>
-      toMessage(
-        `${dto._id}-${index + 1}`,
-        userName(reply.sender, ownerName),
-        reply.senderRole === "ADMIN",
-        reply.createdAt,
-        reply.message,
-        reply.senderRole,
-      ),
-    ),
-  ];
+  const { project, text } = projectAndText(dto);
+  const replies = dto.replies ?? [];
+  const agent = replies.filter((reply) => reply.senderRole === "ADMIN").at(-1);
+  const files =
+    dto.attachments?.length || !dto.attachmentUrl
+      ? (dto.attachments ?? [])
+      : [{ url: dto.attachmentUrl, name: "Attachment", size: 0 }];
 
   return {
     id: dto._id,
@@ -120,11 +103,36 @@ export function toTicketData(dto: TicketDto): TicketData {
     status: statusLabel(dto.status),
     isClosed: dto.status === "CLOSED",
     submittedBy: ownerName,
-    submittedEmail: typeof dto.user === "object" ? (dto.user.email ?? "—") : "—",
+    submittedEmail: owner?.email ?? "",
     createdOn: formatDateTime(dto.createdAt),
-    assignedAgent: "Support Team",
-    project: "General",
-    messages,
+    assignedAgent: agent ? userName(agent.sender, "Support Team") : "Not assigned yet",
+    project,
+    messages: [
+      {
+        id: `${dto._id}-0`,
+        author: ownerName,
+        role: roleLabel(owner?.role ?? ""),
+        isSupport: false,
+        timestamp: formatDateTime(dto.createdAt),
+        initials: initials(ownerName),
+        content: text,
+        attachments: files,
+      },
+      ...replies.map((reply, index): TicketMessage => {
+        const isSupport = reply.senderRole === "ADMIN";
+        const name = userName(reply.sender, isSupport ? "" : ownerName);
+        return {
+          id: `${dto._id}-${index + 1}`,
+          author: isSupport ? `Support Team${name ? ` (${name})` : ""}` : name,
+          role: isSupport ? "Commercial Support" : roleLabel(reply.senderRole),
+          isSupport,
+          timestamp: formatDateTime(reply.createdAt),
+          initials: isSupport ? "ST" : initials(name),
+          content: reply.message,
+          attachments: reply.attachments ?? [],
+        };
+      }),
+    ],
   };
 }
 
@@ -138,19 +146,53 @@ export function fetchTicket(id: string) {
   return api.get<TicketDto>(`/help-support/${id}`);
 }
 
-/** POST /help-support (multipart: optional `attachment`) */
+/** POST /help-support – multipart, up to 5 files in `attachment` */
 export function createTicket(payload: CreateTicketPayload) {
   const body = new FormData();
   body.append("topic", payload.topic);
-  if (payload.topic === "OTHERS") body.append("customTopic", payload.customTopic ?? "");
+  if (payload.topic === "OTHERS") body.append("customTopic", "Other Inquiry");
   body.append("subject", payload.subject);
   body.append("description", payload.description);
   body.append("priority", payload.priority);
-  if (payload.attachment) body.append("attachment", payload.attachment);
+  if (payload.project) body.append("project", payload.project);
+  payload.files.forEach((file) => body.append("attachment", file));
   return api.post<TicketDto>("/help-support", body);
 }
 
-/** POST /help-support/:id/reply */
-export function replyToTicket(id: string, message: string) {
-  return api.post<TicketDto>(`/help-support/${id}/reply`, { message });
+/** POST /help-support/:id/reply – multipart, up to 5 files in `attachment` */
+export function replyToTicket(id: string, message: string, files: File[]) {
+  const body = new FormData();
+  body.append("message", message);
+  files.forEach((file) => body.append("attachment", file));
+  return api.post<TicketDto>(`/help-support/${id}/reply`, body);
+}
+
+/** PUT /help-support/:id/resolve */
+export function resolveTicket(id: string) {
+  return api.put<TicketDto>(`/help-support/${id}/resolve`);
+}
+
+const MAX_FILES = 5;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+/** Adds the picked files that the API accepts; `problem` says why any was left out. */
+export function addFiles(current: File[], picked: File[]): { files: File[]; problem: string | null } {
+  let problem: string | null = null;
+  const files = [...current];
+  for (const file of picked) {
+    if (!["image/jpeg", "image/png", "application/pdf"].includes(file.type)) {
+      problem = `${file.name}: attach a JPG, PNG or PDF file.`;
+    } else if (file.size > MAX_FILE_BYTES) {
+      problem = `${file.name} is larger than 10MB.`;
+    } else if (files.length === MAX_FILES) {
+      problem = `You can attach up to ${MAX_FILES} files.`;
+    } else {
+      files.push(file);
+    }
+  }
+  return { files, problem };
+}
+
+export function formatFileSize(bytes: number) {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }

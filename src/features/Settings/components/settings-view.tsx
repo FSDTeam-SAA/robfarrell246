@@ -1,104 +1,66 @@
 "use client";
 
-import React from "react";
-import { useSettings } from "../hooks/use-settings";
+import { useSearchParams } from "next/navigation";
+
+import { useProfile } from "@/hooks/use-profile";
+import { cn } from "@/lib/utils";
+import { NotificationsTab } from "./notifications-tab";
 import { ProfileTab } from "./profile-tab";
 import { SecurityTab } from "./security-tab";
-import { NotificationsTab } from "./notifications-tab";
+
+const TABS = [
+  { id: "profile", label: "Profile Information" },
+  { id: "security", label: "Security & Sessions" },
+  { id: "notifications", label: "Notification Preferences" },
+] as const;
 
 export function SettingsView() {
-  const {
-    activeTab,
-    setActiveTab,
-    profile,
-    setProfile,
-    security,
-    setSecurity,
-    sessions,
-    notifications,
-    setNotifications,
-    isSavingProfile,
-    isUploadingLogo,
-    isSavingPassword,
-    handleLogoUpload,
-    handleSaveProfile,
-    handleSaveSecurity,
-    handleRevokeSession,
-    handleSaveNotifications,
-  } = useSettings();
+  // The open tab lives in the URL: the profile menu links straight to a tab.
+  const params = useSearchParams();
+  const activeTab = TABS.find((tab) => tab.id === params.get("tab"))?.id ?? "profile";
+  const { data: user, isError, error, refetch } = useProfile();
 
   return (
-    <div className="space-y-6">
-      {/* Top Tabs Bar */}
-      <div className="p-1.5 bg-white rounded-md border border-[#E2E8F0] inline-flex items-center gap-1.5 shadow-2xs">
-        <button
-          type="button"
-          onClick={() => setActiveTab("profile")}
-          className={`px-6 sm:px-7 py-2.5 rounded-sm text-sm sm:text-base font-medium font-['Montserrat'] transition cursor-pointer ${
-            activeTab === "profile"
-              ? "bg-[#2563eb] text-white shadow-xs"
-              : "text-[#64748b] hover:text-[#0f172a] hover:bg-slate-50"
-          }`}
-        >
-          Profile Information
-        </button>
+    <div className="flex flex-col gap-6">
+      <nav
+        aria-label="Settings sections"
+        className="flex max-w-full gap-1.5 self-start overflow-x-auto rounded-[4px] border border-[#F1F5F9] bg-white p-1.5"
+      >
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            aria-current={activeTab === tab.id ? "page" : undefined}
+            onClick={() => window.history.replaceState(null, "", `?tab=${tab.id}`)}
+            className={cn(
+              "h-9 shrink-0 cursor-pointer rounded-[4px] px-4 text-[14px] font-medium transition sm:px-[30px] sm:text-[16px]",
+              activeTab === tab.id ? "bg-[#2563EB] text-[#F8FAFC]" : "text-[#475569] hover:bg-[#F1F5F9]",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("security")}
-          className={`px-6 sm:px-7 py-2.5 rounded-sm text-sm sm:text-base font-medium font-['Montserrat'] transition cursor-pointer ${
-            activeTab === "security"
-              ? "bg-[#2563eb] text-white shadow-xs"
-              : "text-[#64748b] hover:text-[#0f172a] hover:bg-slate-50"
-          }`}
-        >
-          Security & Sessions
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("notifications")}
-          className={`px-6 sm:px-7 py-2.5 rounded-sm text-sm sm:text-base font-medium font-['Montserrat'] transition cursor-pointer ${
-            activeTab === "notifications"
-              ? "bg-[#2563eb] text-white shadow-xs"
-              : "text-[#64748b] hover:text-[#0f172a] hover:bg-slate-50"
-          }`}
-        >
-          Notification Preferences
-        </button>
-      </div>
-
-      {/* Tab 1: Profile */}
-      {activeTab === "profile" && (
-        <ProfileTab
-          profile={profile}
-          setProfile={setProfile}
-          onLogoUpload={handleLogoUpload}
-          onSubmit={handleSaveProfile}
-          isSaving={isSavingProfile}
-          isUploadingLogo={isUploadingLogo}
-        />
-      )}
-
-      {/* Tab 2: Security */}
-      {activeTab === "security" && (
-        <SecurityTab
-          security={security}
-          setSecurity={setSecurity}
-          sessions={sessions}
-          onRevokeSession={handleRevokeSession}
-          onSubmit={handleSaveSecurity}
-          isSaving={isSavingPassword}
-        />
-      )}
-
-      {/* Tab 3: Notifications */}
-      {activeTab === "notifications" && (
-        <NotificationsTab
-          notifications={notifications}
-          setNotifications={setNotifications}
-          onSubmit={handleSaveNotifications}
-        />
+      {!user ? (
+        <p className="rounded-[12px] border border-[#CBD5E1] bg-white py-16 text-center text-[14px] text-[#475569]">
+          {isError ? (
+            <>
+              {error.message || "Failed to load your settings."}{" "}
+              <button type="button" onClick={() => refetch()} className="cursor-pointer text-[#2563EB] underline">
+                Retry
+              </button>
+            </>
+          ) : (
+            "Loading your settings..."
+          )}
+        </p>
+      ) : activeTab === "security" ? (
+        <SecurityTab user={user} />
+      ) : activeTab === "notifications" ? (
+        <NotificationsTab user={user} />
+      ) : (
+        <ProfileTab key={user._id} user={user} />
       )}
     </div>
   );

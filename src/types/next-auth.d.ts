@@ -19,6 +19,8 @@ declare module "next-auth" {
     profileImage?: string;
     accessToken: string;
     refreshToken: string;
+    /** Ms; only set when "Remember me" was left off. */
+    signedInUntil?: number;
   }
 }
 
@@ -30,6 +32,7 @@ declare module "next-auth/jwt" {
     accessToken: string;
     refreshToken: string;
     accessTokenExpires: number;
+    signedInUntil?: number;
     error?: "RefreshAccessTokenError";
   }
 }

@@ -6,7 +6,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 
-import { fetchAiRun, fetchAnalysis, updateAnalysis } from "@/features/Project/api/project.api";
+import {
+  fetchAiRun,
+  fetchAnalysis,
+  fetchRenderings,
+  startAnalysisRun,
+} from "@/features/Project/api/project.api";
 import { useCreditBalance } from "@/hooks/use-profile";
 import { getErrorMessage } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
@@ -17,6 +22,7 @@ import type {
   WizardStep,
 } from "../types/analysis.types";
 import {
+  assetsToForm,
   buildConceptCard,
   conceptCardsFromResults,
   conceptName,
@@ -25,11 +31,14 @@ import {
   runCostEstimate,
   runFitScore,
   saveDraft,
-  submitAnalysis,
+  syncAssets,
 } from "../api/analysis.api";
 
 const ACTIVE = ["pending", "running"];
 const FINISHED = ["completed", "partial"];
+/** The backend renders this many top concepts by itself when a main photo exists. */
+const AUTO_RENDERED = 3;
+const RENDER_WAIT_MS = 5 * 60_000;
 
 function validate(step: WizardStep, form: AnalysisFormData): string | null {
   if (step === 1) {
@@ -90,6 +99,20 @@ export function useAnalysis() {
   const run = runQuery.data ?? null;
   const runFinished = !!run && FINISHED.includes(run.status);
   const runFailed = run?.status === "failed";
+  const runPartial = run?.status === "partial";
+
+  const hasMainPhoto = form.mainPhotos.length > 0;
+  const renderingsQuery = useQuery({
+    queryKey: queryKeys.renderings(analysisId ?? ""),
+    queryFn: () => fetchRenderings(analysisId as string),
+    enabled: !!analysisId && runFinished,
+    refetchInterval: (query) => {
+      const done = query.state.data?.concepts.filter((c) => c.visualizations.length).length ?? 0;
+      const since = run?.completedAt ? Date.now() - new Date(run.completedAt).getTime() : 0;
+      return hasMainPhoto && done < AUTO_RENDERED && since < RENDER_WAIT_MS ? 5000 : false;
+    },
+  });
+  const rendered = renderingsQuery.data?.concepts.filter((c) => c.visualizations.length).length ?? 0;
 
   const goTo = useCallback((next: WizardStep) => {
     setStep(next);
@@ -97,25 +120,21 @@ export function useAnalysis() {
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  // Finished run -> mark the analysis completed and move to Recommendations.
+  // Finished run -> refresh everything it changed. Only a complete one moves on by itself;
+  // a partial one stays on Processing, which shows what is missing.
   const advancedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!run || !runFinished || advancedRef.current === run.runId) return;
     advancedRef.current = run.runId;
-    if (analysisId) {
-      void updateAnalysis(analysisId, { status: "completed" })
-        .catch(() => undefined)
-        .finally(() => {
-          queryClient.invalidateQueries({ queryKey: queryKeys.analysesAll });
-          queryClient.invalidateQueries({ queryKey: queryKeys.profile });
-          queryClient.invalidateQueries({ queryKey: queryKeys.creditUsageAll });
-          queryClient.invalidateQueries({ queryKey: queryKeys.notificationsAll });
-        });
-    }
+    queryClient.invalidateQueries({ queryKey: queryKeys.analysesAll });
+    queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+    queryClient.invalidateQueries({ queryKey: queryKeys.creditUsageAll });
+    queryClient.invalidateQueries({ queryKey: queryKeys.notificationsAll });
+    if (run.status !== "completed") return;
     // No cleanup on purpose: a refetch inside this window must not cancel the hand-off,
     // and advancedRef already blocks a second schedule for the same run.
     setTimeout(() => goTo(8), 1200);
-  }, [run, runFinished, analysisId, goTo, queryClient]);
+  }, [run, runFinished, goTo, queryClient]);
 
   // ─── Mutations ───
   const requireUser = () => {
@@ -123,10 +142,18 @@ export function useAnalysis() {
     return userId;
   };
 
+  /** Saves the answers, then the files. Stored files stay in the form, so a retry never uploads twice. */
+  const persist = async () => {
+    const saved = await saveDraft(form, requireUser(), analysisId);
+    setAnalysisId(saved._id);
+    const analysis = await syncAssets(form, saved);
+    setForm((prev) => ({ ...prev, ...assetsToForm(analysis.assets) }));
+    return analysis;
+  };
+
   const saveMutation = useMutation({
-    mutationFn: () => saveDraft(form, requireUser(), analysisId),
-    onSuccess: (analysis) => {
-      setAnalysisId(analysis._id);
+    mutationFn: persist,
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.analysesAll });
       toast.success("Draft saved.");
       router.push("/Project");
@@ -135,7 +162,11 @@ export function useAnalysis() {
   });
 
   const runMutation = useMutation({
-    mutationFn: () => submitAnalysis(form, requireUser(), analysisId),
+    mutationFn: async () => {
+      const analysis = await persist();
+      const started = await startAnalysisRun(analysis._id);
+      return { analysis, run: started };
+    },
     onSuccess: ({ analysis, run: started }) => {
       setAnalysisId(analysis._id);
       setRunId(started.runId);
@@ -209,10 +240,10 @@ export function useAnalysis() {
     goTo((step + 1) as WizardStep);
   };
 
-  /** Stepper clicks: only back to steps already reached, never into/out of processing. */
+  /** Stepper clicks: only back to steps already reached; out of processing only to correct a bad run. */
   const jumpTo = (target: WizardStep) => {
     if (target === step || target > maxStep) return;
-    if (step >= 7 || target >= 7) return;
+    if (target >= 7 || step === 8 || (step === 7 && !runFailed && !runPartial)) return;
     goTo(target);
   };
 
@@ -227,8 +258,8 @@ export function useAnalysis() {
   const retryRun = () => runMutation.mutate();
 
   const concepts = useMemo(
-    () => [...conceptCardsFromResults(run?.results, form), ...extraConcepts],
-    [run?.results, form, extraConcepts],
+    () => [...conceptCardsFromResults(run?.results, form, renderingsQuery.data), ...extraConcepts],
+    [run?.results, form, renderingsQuery.data, extraConcepts],
   );
 
   return {
@@ -250,9 +281,12 @@ export function useAnalysis() {
     run,
     runFinished,
     runFailed,
+    runPartial,
     runErrors: run?.errors ?? [],
     retryRun,
     concepts,
+    isRendering: hasMainPhoto && runFinished && rendered < AUTO_RENDERED,
+    hasMainPhoto,
     generateConcept: (conceptId: string) => conceptMutation.mutateAsync(conceptId),
     isGeneratingConcept: conceptMutation.isPending,
   };

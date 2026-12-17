@@ -4,6 +4,20 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { apiRequest } from "@/lib/api-client";
 import type { BackendRole } from "@/types/api.types";
 
+/** The sign-in call leaves from this server, so pass on which browser asked (for "Active Sessions"). */
+function browserHeaders(headers?: Record<string, unknown>): Record<string, string> {
+  const read = (name: string) => (typeof headers?.[name] === "string" ? (headers[name] as string) : "");
+  const userAgent = read("user-agent");
+  const ip = (read("x-forwarded-for").split(",")[0] || read("x-real-ip")).trim();
+  return {
+    ...(userAgent && { "X-Client-User-Agent": userAgent }),
+    ...(ip && { "X-Client-IP": ip }),
+  };
+}
+
+/** Without "Remember me" a sign-in ends after this long; with it, after next-auth's 30 days. */
+const SHORT_SESSION_MS = 12 * 60 * 60 * 1000;
+
 interface LoginResponse {
   user: {
     _id: string;
@@ -66,14 +80,16 @@ export const authOptions: NextAuthOptions = {
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        rememberMe: { label: "Remember me", type: "checkbox" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) return null;
 
         // Throwing surfaces the backend message through `signIn(...).error`.
         const { data } = await apiRequest<LoginResponse>("/auth/login", {
           method: "POST",
           body: { email: credentials.email, password: credentials.password },
+          headers: browserHeaders(req.headers),
           auth: false,
         });
 
@@ -92,6 +108,7 @@ export const authOptions: NextAuthOptions = {
           image: data.user.profileImage || null,
           accessToken: data.accessToken,
           refreshToken: data.user.refreshToken,
+          signedInUntil: credentials.rememberMe === "false" ? Date.now() + SHORT_SESSION_MS : undefined,
         };
       },
     }),
@@ -107,6 +124,7 @@ export const authOptions: NextAuthOptions = {
           accessToken: user.accessToken,
           refreshToken: user.refreshToken,
           accessTokenExpires: getTokenExpiry(user.accessToken),
+          signedInUntil: user.signedInUntil,
           error: undefined,
         };
       }
@@ -118,6 +136,10 @@ export const authOptions: NextAuthOptions = {
           token.picture = session.image;
           token.profileImage = session.image;
         }
+      }
+
+      if (token.signedInUntil && Date.now() > token.signedInUntil) {
+        return { ...token, error: "RefreshAccessTokenError" };
       }
 
       // Refresh one minute before expiry

@@ -32,6 +32,7 @@ export function useLogin() {
         redirect: false,
         email: data.email.trim().toLowerCase(),
         password: data.password,
+        rememberMe: data.rememberMe,
       });
       if (!result || result.error) {
         throw new Error(

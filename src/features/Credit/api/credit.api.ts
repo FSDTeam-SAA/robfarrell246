@@ -3,7 +3,8 @@ import {
   CheckoutSession,
   CreditPackage,
   CreditPlanDto,
-  CreditUsageDto,
+  CreditLedgerDto,
+  CreditLedgerResponse,
   CreditUsageResponse,
   LedgerEntry,
 } from "../types/credit.types";
@@ -27,30 +28,31 @@ export function moduleLabel(module: string) {
   );
 }
 
-export function usageToLedgerEntry(row: CreditUsageDto): LedgerEntry {
+export function toLedgerEntry(row: CreditLedgerDto): LedgerEntry {
   return {
     id: row._id,
-    date: row.createdAt,
-    activity: moduleLabel(row.module),
-    project: "—",
-    delta: `-${row.creditsDeducted} Credits`,
-    remainingBalance: row.balanceAfter,
+    date: row.date,
+    activity:
+      row.type === "purchase"
+        ? `Purchased Credit Booster (+${row.credits} credits)`
+        : moduleLabel(row.module ?? "analysis_run"),
+    project: row.project?.name || "—",
+    credits: row.credits,
+    balanceAfter: row.balanceAfter,
   };
 }
 
-export function planToPackage(plan: CreditPlanDto, all: CreditPlanDto[]): CreditPackage {
+export function planToPackage(plan: CreditPlanDto): CreditPackage {
   const savings =
     plan.actualPrice > plan.discountedPrice && plan.actualPrice > 0
       ? Math.round((1 - plan.discountedPrice / plan.actualPrice) * 100)
       : 0;
-  const maxVolume = Math.max(...all.map((p) => p.creditVolume));
   return {
     id: plan._id,
     badge: plan.promoLabel || (savings ? `${savings}% Savings` : plan.title || "Standard"),
     credits: plan.creditVolume,
     price: plan.discountedPrice,
     priceDisplay: `$ ${plan.discountedPrice} USD`,
-    isEnterprise: !!plan.isFeatured || (all.length > 1 && plan.creditVolume === maxVolume),
   };
 }
 
@@ -62,6 +64,14 @@ export function fetchCreditPlans() {
 /** GET /credit-usage/me – own credit burn ledger */
 export async function fetchCreditUsage(page: number, limit: number) {
   const { data } = await apiRequest<CreditUsageResponse>("/credit-usage/me", {
+    query: { page, limit },
+  });
+  return data;
+}
+
+/** GET /credit-usage/me/ledger – AI runs and purchases in one list, newest first */
+export async function fetchCreditLedger(page: number, limit: number) {
+  const { data } = await apiRequest<CreditLedgerResponse>("/credit-usage/me/ledger", {
     query: { page, limit },
   });
   return data;
