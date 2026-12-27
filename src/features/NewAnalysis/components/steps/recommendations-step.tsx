@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Coins, ImageIcon, Loader2, Sparkles, Store, X, XCircle } from "lucide-react";
+import { CheckCircle2, Coins, ImageIcon, Loader2, Sparkles, Store, TriangleAlert, X, XCircle } from "lucide-react";
 
 import { toast } from "sonner";
 
@@ -10,16 +10,61 @@ import { parseAddress } from "../../api/analysis.api";
 import type { AnalysisFormData, ConceptCardData } from "../../types/analysis.types";
 import { PrimaryButton, SelectInput, StepCard } from "../wizard-ui";
 
+/** What stands in for the picture: being made, failed and why, or not made yet. */
+function RenderingPlaceholder({
+  concept,
+  hasMainPhoto,
+  isStarting,
+  onRender,
+}: {
+  concept: ConceptCardData;
+  hasMainPhoto: boolean;
+  isStarting: boolean;
+  onRender: () => void;
+}) {
+  const running = isStarting || concept.rendering?.status === "running";
+  const failed = !running && concept.rendering?.status === "failed";
+  const Icon = running ? Loader2 : failed ? TriangleAlert : ImageIcon;
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#E2E8F0] px-6 pt-8 text-center text-[14px] text-[#475569]">
+      <Icon
+        className={`size-8 ${running ? "animate-spin text-[#2563EB]" : failed ? "text-[#DC2626]" : "text-[#94A3B8]"}`}
+        aria-hidden="true"
+      />
+      {running && <p>AI rendering in progress...</p>}
+      {failed && (
+        <p>
+          <b className="text-[#B91C1C]">Rendering failed.</b> {concept.rendering?.reason} No credits were charged.
+        </p>
+      )}
+      {!running && !failed && (
+        <p>{hasMainPhoto ? "No AI rendering has been made yet." : "Add a main photo to get AI renderings"}</p>
+      )}
+      {!running && hasMainPhoto && (
+        <button
+          type="button"
+          onClick={onRender}
+          className="mt-1 cursor-pointer rounded-[4px] border border-[#2563EB] bg-white px-4 py-2 font-medium text-[#2563EB] hover:bg-[#EFF6FF]"
+        >
+          {failed ? "Try Again" : "Create Rendering"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function ConceptCard({
   concept,
   rank,
   onOpen,
-  imageNote,
+  ...rendering
 }: {
   concept: ConceptCardData;
   rank: number;
   onOpen: () => void;
-  imageNote: string;
+  hasMainPhoto: boolean;
+  isStarting: boolean;
+  onRender: () => void;
 }) {
   const rows: [string, string, string][] = [
     ["Market Demand:", concept.marketDemand, "text-[#0F172A]"],
@@ -39,10 +84,7 @@ function ConceptCard({
             className="absolute inset-0 h-full w-full object-cover"
           />
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#E2E8F0] px-6 text-center text-[14px] text-[#475569]">
-            <ImageIcon className="size-8 text-[#94A3B8]" aria-hidden="true" />
-            {imageNote}
-          </div>
+          <RenderingPlaceholder concept={concept} {...rendering} />
         )}
         <div className="relative flex items-center justify-between gap-2">
           <span className="rounded-[6px] bg-[#0F172A] px-2 py-1 text-[14px] font-medium text-white">#{rank} Concept</span>
@@ -199,8 +241,9 @@ interface RecommendationsStepProps {
   onGenerate: (conceptId: string) => Promise<unknown>;
   isGenerating: boolean;
   creditBalance: number;
-  isRendering: boolean;
   hasMainPhoto: boolean;
+  onRender: (conceptId: string) => void;
+  startingRenderOf: string | null;
 }
 
 export function RecommendationsStep({
@@ -210,8 +253,9 @@ export function RecommendationsStep({
   onGenerate,
   isGenerating,
   creditBalance,
-  isRendering,
   hasMainPhoto,
+  onRender,
+  startingRenderOf,
 }: RecommendationsStepProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const { street, city } = parseAddress(form.address);
@@ -253,13 +297,9 @@ export function RecommendationsStep({
                   concept={concept}
                   rank={index + 1}
                   onOpen={() => onOpenWorkspace(concept.conceptId)}
-                  imageNote={
-                    !hasMainPhoto
-                      ? "Add a main photo to get AI renderings"
-                      : isRendering && index < 3
-                        ? "AI rendering in progress..."
-                        : "Create this rendering in the workspace"
-                  }
+                  hasMainPhoto={hasMainPhoto}
+                  isStarting={startingRenderOf === concept.conceptId}
+                  onRender={() => onRender(concept.conceptId)}
                 />
               ))}
             </div>

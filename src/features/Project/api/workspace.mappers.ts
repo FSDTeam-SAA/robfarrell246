@@ -383,6 +383,7 @@ function conceptsOf(
         : isLatest
           ? (later?.spacePlan ?? null)
           : null,
+      rendering: later?.rendering ?? null,
       visualizations: later?.visualizations ?? [],
     };
   });

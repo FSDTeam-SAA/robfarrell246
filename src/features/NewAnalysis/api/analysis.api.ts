@@ -371,7 +371,6 @@ interface CardInputs {
   fit?: FitResult | null;
   cost?: CostResult | null;
   competitorCount?: number;
-  imageUrl?: string | null;
 }
 
 export function buildConceptCard(input: CardInputs, form: AnalysisFormData): ConceptCardData {
@@ -407,19 +406,25 @@ export function buildConceptCard(input: CardInputs, form: AnalysisFormData): Con
     netInvestment,
     strength: fit?.strengths?.[0] || fit?.reasons?.[0] || "—",
     risk: fit?.risks?.[0] || fit?.weaknesses?.[0] || "—",
-    imageUrl: input.imageUrl ?? null,
+    imageUrl: null,
+    rendering: null,
   };
 }
 
-/** Newest rendering of a concept, if one exists. */
-export const renderedImage = (renderings: RenderingsDto | undefined, conceptId: string) =>
-  renderings?.concepts.find((c) => c.conceptId === conceptId)?.visualizations[0]?.images[0]?.url ?? null;
+/** Adds the newest picture of the concept and what became of its last rendering. */
+export function withRendering(card: ConceptCardData, renderings: RenderingsDto | undefined): ConceptCardData {
+  const found = renderings?.concepts.find((c) => c.conceptId === card.conceptId);
+  return {
+    ...card,
+    imageUrl: found?.visualizations[0]?.images[0]?.url ?? null,
+    rendering: found?.rendering ?? null,
+  };
+}
 
 /** Top 3 concepts from a finished `analysis_run`. Cost is only priced for the lead concept. */
 export function conceptCardsFromResults(
   results: AnalysisRunResults | null | undefined,
   form: AnalysisFormData,
-  renderings?: RenderingsDto,
 ): ConceptCardData[] {
   const concepts = results?.concepts ?? [];
   const cost = results?.cost;
@@ -439,7 +444,6 @@ export function conceptCardsFromResults(
         // The search covers the businesses that compete with one concept, the lead one.
         competitorCount:
           market?.competitor_concept_id === c.concept_id ? market.competitors?.length : undefined,
-        imageUrl: renderedImage(renderings, c.concept_id),
       },
       form,
     ),

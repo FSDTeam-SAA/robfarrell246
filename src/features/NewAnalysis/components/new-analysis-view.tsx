@@ -102,8 +102,9 @@ function AnalysisWizard() {
           onGenerate={w.generateConcept}
           isGenerating={w.isGeneratingConcept}
           creditBalance={w.creditBalance}
-          isRendering={w.isRendering}
           hasMainPhoto={w.hasMainPhoto}
+          onRender={w.renderConcept}
+          startingRenderOf={w.startingRenderOf}
         />
       )}
     </section>

@@ -173,6 +173,15 @@ export interface FitScoreResult {
   reasons?: string[];
 }
 
+/** The newest rendering request of a concept; null when none was made. */
+export interface RenderingState {
+  runId: string | null;
+  status: "running" | "completed" | "failed";
+  /** Why it failed, in plain words. */
+  reason: string | null;
+  requestedAt: string | null;
+}
+
 export interface RenderingConcept {
   conceptId: string;
   rank: number;
@@ -190,6 +199,7 @@ export interface RenderingConcept {
     drivers: string[];
   } | null;
   spacePlan: { totalSqft: number | null; zones: SpaceZone[]; workflowNotes: string[] } | null;
+  rendering?: RenderingState | null;
   visualizations: RenderingDto[];
 }
 
