@@ -140,6 +140,8 @@ export interface MarketDto {
   tract: MarketArea;
   county: MarketArea;
   competitorCountsByRadius: { miles: number; count: number }[];
+  /** Most businesses one search returns: a count this high means "at least". */
+  competitorCountLimit?: number | null;
   competitors: MarketCompetitor[];
   summary: string | null;
   completedAt: string | null;
@@ -226,6 +228,15 @@ export interface AiConcept {
   score: number;
   rationale?: string;
   fit?: FitScoreResult;
+  /** The owner asked for this concept or its category. */
+  preferred?: boolean;
+  cost?: AiCostEstimate | null;
+}
+
+/** How the ranking answered the owner's preferred categories. */
+export interface ConceptPreferences {
+  requested: string[];
+  not_fitting: { concept_id: string; name: string; reason: string }[];
 }
 
 export interface AiCostEstimate {
@@ -242,6 +253,7 @@ export interface AiCostEstimate {
 export interface AnalysisRunResults {
   market?: Record<string, unknown>;
   concepts?: AiConcept[];
+  preferences?: ConceptPreferences;
   fit_score?: FitScoreResult;
   cost?: AiCostEstimate;
   space_plan?: Record<string, unknown>;

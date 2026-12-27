@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { DataNotConnected } from "@/components/shared/data-not-connected";
 import { formatUsd } from "@/lib/format";
-import { countWithin, RADIUS_RINGS, ringMiles, type RadiusRing, type Workspace } from "../../../api/workspace.mappers";
+import { countWithin, formatCompetitorCount, RADIUS_RINGS, ringMiles, type RadiusRing, type Workspace } from "../../../api/workspace.mappers";
 import { AnalysisCard, AnalysisCardHeader, MetricCard, SegmentedControl } from "../analysis-ui";
 
 const count = (value: number | null | undefined) => (value ? value.toLocaleString("en-US") : null);
@@ -68,7 +68,7 @@ export function MarketDemographicsTab({ workspace }: { workspace: Workspace }) {
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           <Fact
             label="Similar Businesses in Ring:"
-            value={nearby !== null ? `${nearby} within ${miles} mi` : "Not searched"}
+            value={nearby !== null ? `${formatCompetitorCount(nearby, market?.competitorCountLimit)} within ${miles} mi` : "Not searched"}
             note={nearby !== null ? "Google Places, matched to the analyzed concepts" : "The search covers up to 3 miles"}
             tone="text-[#2563EB]"
           />

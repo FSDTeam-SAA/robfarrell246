@@ -6,6 +6,7 @@ import { CheckCircle2, Coins, ImageIcon, Loader2, Sparkles, Store, TriangleAlert
 import { toast } from "sonner";
 
 import type { CreditEstimates } from "@/features/Credit/types/credit.types";
+import type { ConceptPreferences } from "@/features/Project/types/project.types";
 import { formatCreditRange } from "@/lib/format";
 import { CONCEPT_CATALOG } from "../../api/analysis.options";
 import { parseAddress } from "../../api/analysis.api";
@@ -134,6 +135,29 @@ function ConceptCard({
   );
 }
 
+/** Requested concepts that cannot go in this space, each with its reason. */
+function PreferenceNotice({ preferences }: { preferences: ConceptPreferences }) {
+  const { requested, not_fitting: notFitting } = preferences;
+  if (!notFitting.length) return null;
+  return (
+    <div className="mb-5 rounded-[8px] border border-[#FDE68A] bg-[#FFFBEB] p-4 text-[14px] text-[#475569]">
+      <p className="flex items-start gap-2 font-semibold text-[#92400E]">
+        <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        {notFitting.length === requested.length
+          ? "None of your preferred concepts fits this space, so the best other matches are shown."
+          : "Your preferred concepts come first. Some of them do not fit this space:"}
+      </p>
+      <ul className="mt-2 grid list-disc gap-1 pl-10 md:grid-cols-2">
+        {notFitting.map((item) => (
+          <li key={item.concept_id}>
+            <b className="font-semibold text-[#0F172A]">{item.name}:</b> {item.reason}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function GenerateConceptModal({
   open,
   onClose,
@@ -242,6 +266,7 @@ function GenerateConceptModal({
 interface RecommendationsStepProps {
   form: AnalysisFormData;
   concepts: ConceptCardData[];
+  preferences: ConceptPreferences | null;
   onOpenWorkspace: (conceptId: string) => void;
   onGenerate: (conceptId: string) => Promise<unknown>;
   isGenerating: boolean;
@@ -255,6 +280,7 @@ interface RecommendationsStepProps {
 export function RecommendationsStep({
   form,
   concepts,
+  preferences,
   onOpenWorkspace,
   onGenerate,
   isGenerating,
@@ -296,6 +322,7 @@ export function RecommendationsStep({
         </header>
 
         <div className="p-5">
+          {preferences && <PreferenceNotice preferences={preferences} />}
           {concepts.length ? (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {concepts.map((concept, index) => (

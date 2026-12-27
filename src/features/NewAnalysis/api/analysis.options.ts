@@ -328,7 +328,7 @@ export const SYSTEMS: SystemDefinition[] = [
       "Repair Sprinkler System",
       "Upgrade Fire Alarm",
       "Install Fire Alarm System",
-      "Replace Electrical Panels",
+      "Replace Fire Alarm Panel",
       "Install Sprinkler System",
       "Kitchen Suppression System",
       "Other",

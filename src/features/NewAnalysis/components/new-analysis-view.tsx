@@ -99,6 +99,7 @@ function AnalysisWizard() {
         <RecommendationsStep
           form={w.form}
           concepts={w.concepts}
+          preferences={w.preferences}
           onOpenWorkspace={openWorkspace}
           onGenerate={w.generateConcept}
           isGenerating={w.isGeneratingConcept}

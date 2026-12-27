@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AlertTriangle, CheckCircle2, CircleHelp, ImageIcon, Minimize2, Settings2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { budgetOf, perSqft, type SystemTone, type Workspace, type WorkspaceConcept } from "../../../api/workspace.mappers";
+import { budgetOf, formatTi, perSqft, type SystemTone, type Workspace, type WorkspaceConcept } from "../../../api/workspace.mappers";
 import { AnalysisCard, AnalysisCardHeader, StatusBadge } from "../analysis-ui";
 import { ImagePreview } from "../image-preview";
 
@@ -29,7 +29,7 @@ export function OverviewTab({ workspace, concept }: { workspace: Workspace; conc
       value: budget && sqft ? perSqft(budget.gross.expected, sqft)! : "Not estimated",
       tone: "text-[#0F172A]",
     },
-    { label: "Landlord TI", value: lease.tiPsf ? `$${lease.tiPsf}/SF` : "Not set", tone: "text-[#2563EB]" },
+    { label: "Landlord TI", value: formatTi(lease) ?? "Not set", tone: "text-[#2563EB]" },
     { label: "Payback ROI", value: "Not connected", tone: "text-[#94A3B8]" },
   ];
 
@@ -108,7 +108,7 @@ export function OverviewTab({ workspace, concept }: { workspace: Workspace; conc
           <InsightCard
             title="Core Conversion Strengths"
             titleClass="text-[#16A34A]"
-            items={concept.fit?.strengths ?? concept.fit?.reasons ?? []}
+            items={concept.fit?.strengths?.length ? concept.fit.strengths : (concept.fit?.reasons ?? [])}
             icon={<CheckCircle2 className="size-4 text-[#16A34A]" aria-hidden="true" />}
           />
           <InsightCard
@@ -127,7 +127,7 @@ export function OverviewTab({ workspace, concept }: { workspace: Workspace; conc
             <img
               src={image}
               alt={rendering ? `AI rendering of ${concept.name}` : `Photo of ${workspace.name}`}
-              className="absolute inset-0 size-full object-cover"
+              className="absolute inset-0 size-full object-contain"
             />
             <button
               type="button"

@@ -8,7 +8,7 @@ import { DataNotConnected } from "@/components/shared/data-not-connected";
 import { downloadFile } from "@/lib/download";
 import { formatDate, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { budgetOf, perSqft, type Workspace, type WorkspaceConcept } from "../../../api/workspace.mappers";
+import { budgetOf, formatTi, perSqft, type Workspace, type WorkspaceConcept } from "../../../api/workspace.mappers";
 import type { ProjectActions } from "../../../hooks/use-project-detail";
 import { ActionButton, AnalysisCard, DataGrid, StatusBadge } from "../analysis-ui";
 import { EstimatePrompt } from "../estimate-prompt";
@@ -358,7 +358,7 @@ export function AiRenderingsTab({
               />
               <Fact
                 label="Landlord TI Contribution"
-                value={lease.tiPsf && sqft ? `${formatUsd(lease.tiPsf * sqft)} ($${lease.tiPsf}/SF TI)` : "Not set"}
+                value={lease.tiPsf !== null && sqft ? `${formatUsd(lease.tiPsf * sqft)} (${formatTi(lease)} TI)` : "Not set"}
               />
             </div>
           </div>

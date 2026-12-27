@@ -298,6 +298,7 @@ export function useAnalysis() {
     runErrors: run?.errors ?? [],
     retryRun,
     concepts,
+    preferences: run?.results?.preferences ?? null,
     hasMainPhoto,
     /** Concept whose rendering is being requested right now. */
     startingRenderOf: renderMutation.isPending ? renderMutation.variables : null,

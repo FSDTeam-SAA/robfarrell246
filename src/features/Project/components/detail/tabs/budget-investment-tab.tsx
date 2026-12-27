@@ -4,7 +4,7 @@ import { DataNotConnected } from "@/components/shared/data-not-connected";
 import { formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ProjectActions } from "../../../hooks/use-project-detail";
-import { budgetOf, perSqft, type Workspace, type WorkspaceConcept } from "../../../api/workspace.mappers";
+import { budgetOf, formatTi, perSqft, type Workspace, type WorkspaceConcept } from "../../../api/workspace.mappers";
 import { AnalysisCard, AnalysisCardHeader, DataGrid, HeaderTotal, StatusBadge } from "../analysis-ui";
 import { EstimatePrompt } from "../estimate-prompt";
 
@@ -56,7 +56,7 @@ export function BudgetInvestmentTab({
       value: sqft ? `${sqft.toLocaleString("en-US")} SF` : "—",
       text: [
         workspace.condition && `${workspace.condition} condition`,
-        lease.tiPsf && `TI $${lease.tiPsf}/SF`,
+        formatTi(lease) && `TI ${formatTi(lease)}`,
         lease.landlordWork && `${formatUsd(lease.landlordWork)} landlord work`,
       ]
         .filter(Boolean)
@@ -203,7 +203,7 @@ function NetSummary({
     { label: `Expected Construction Subtotal${sf ? ` (${sf} SF)` : ""}:`, value: formatUsd(gross) },
     ...(parts
       ? [
-          { label: `Less: Landlord TI Allowance${lease.tiPsf ? ` ($${lease.tiPsf}/SF × ${sf} SF)` : ""}:`, value: `-${formatUsd(parts.ti)}` },
+          { label: `Less: Landlord TI Allowance${lease.tiPsf ? ` (${formatTi(lease)} × ${sf} SF)` : ""}:`, value: `-${formatUsd(parts.ti)}` },
           { label: "Less: Landlord Lump-Sum Work Contribution:", value: `-${formatUsd(parts.landlordWork)}` },
         ]
       : [{ label: "Less: Landlord Credits:", value: `-${formatUsd(credits)}` }]),

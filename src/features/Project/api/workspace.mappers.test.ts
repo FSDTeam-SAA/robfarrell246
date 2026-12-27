@@ -1,4 +1,4 @@
-import { budgetOf, competitorsOf, fitFactors, propertySummary, systemAudits, tiPerSqft, toWorkspace } from "./workspace.mappers";
+import { budgetOf, competitorsOf, fitFactors, formatCompetitorCount, formatTi, propertySummary, systemAudits, tiPerSqft, toWorkspace } from "./workspace.mappers";
 import type { WorkspaceInput } from "./workspace.mappers";
 
 const analysis = {
@@ -114,6 +114,13 @@ describe("budgetOf", () => {
     expect(budgetOf(workspace.concepts[0], changed)?.creditParts).toBeNull();
   });
 
+  it("uses the estimate that came with the concept", () => {
+    const priced = structuredClone(results!);
+    priced.concepts![1].cost = { concept_id: "fitness_studio", low_usd: 50000, high_usd: 90000 };
+    const { concepts } = toWorkspace({ analysis, results: priced, renderings: null });
+    expect(budgetOf(concepts[1], workspace)?.net).toMatchObject({ low: 50000, high: 90000 });
+  });
+
   it("has no budget for a concept without an estimate", () => {
     expect(budgetOf(workspace.concepts[1], workspace)).toBeNull();
   });
@@ -123,7 +130,18 @@ it("reads a TI allowance from text", () => {
   expect(tiPerSqft("$45/SF")).toBe(45);
   expect(tiPerSqft("1,250.5")).toBe(1250.5);
   expect(tiPerSqft("Turnkey")).toBeNull();
-  expect(tiPerSqft(0)).toBeNull();
+  expect(tiPerSqft(0)).toBe(0);
+  expect(tiPerSqft("")).toBeNull();
+});
+
+it("tells a $0 allowance from an unanswered one", () => {
+  expect(formatTi({ tiPsf: 0 })).toBe("$0/SF");
+  expect(formatTi({ tiPsf: null })).toBeNull();
+});
+
+it("marks a full search result as at least that many", () => {
+  expect(formatCompetitorCount(7, 20)).toBe("7");
+  expect(formatCompetitorCount(20)).toBe("20+");
 });
 
 it("marks skipped system questions as NOT SET", () => {
