@@ -78,6 +78,7 @@ function AnalysisWizard() {
           onRun={w.next}
           isRunning={w.isStartingRun}
           creditBalance={w.creditBalance}
+          estimates={w.estimates}
         />
       )}
       {w.step === 7 && (
@@ -102,6 +103,7 @@ function AnalysisWizard() {
           onGenerate={w.generateConcept}
           isGenerating={w.isGeneratingConcept}
           creditBalance={w.creditBalance}
+          estimates={w.estimates}
           hasMainPhoto={w.hasMainPhoto}
           onRender={w.renderConcept}
           startingRenderOf={w.startingRenderOf}

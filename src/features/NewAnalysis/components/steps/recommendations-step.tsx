@@ -5,7 +5,9 @@ import { CheckCircle2, Coins, ImageIcon, Loader2, Sparkles, Store, TriangleAlert
 
 import { toast } from "sonner";
 
-import { CONCEPT_CATALOG, ESTIMATED_CONCEPT_CREDITS } from "../../api/analysis.options";
+import type { CreditEstimates } from "@/features/Credit/types/credit.types";
+import { formatCreditRange } from "@/lib/format";
+import { CONCEPT_CATALOG } from "../../api/analysis.options";
 import { parseAddress } from "../../api/analysis.api";
 import type { AnalysisFormData, ConceptCardData } from "../../types/analysis.types";
 import { PrimaryButton, SelectInput, StepCard } from "../wizard-ui";
@@ -138,6 +140,7 @@ function GenerateConceptModal({
   onSubmit,
   isSubmitting,
   creditBalance,
+  estimates,
   existing,
 }: {
   open: boolean;
@@ -145,6 +148,7 @@ function GenerateConceptModal({
   onSubmit: (conceptId: string) => Promise<unknown>;
   isSubmitting: boolean;
   creditBalance: number;
+  estimates?: CreditEstimates;
   existing: string[];
 }) {
   const options = CONCEPT_CATALOG.filter((c) => !existing.includes(c.value));
@@ -201,7 +205,8 @@ function GenerateConceptModal({
           <div className="flex items-center justify-between gap-4 rounded-[4px] bg-[#FFFBEB] px-4 py-3 text-[14px]">
             <span className="flex items-center gap-2 text-[#475569]">
               <Coins className="size-5 text-[#F59E0B]" />
-              Credit Cost: <span className="font-bold text-[#F59E0B]">{ESTIMATED_CONCEPT_CREDITS} Credits</span>
+              Estimated Cost:{" "}
+              <span className="font-bold text-[#F59E0B]">{formatCreditRange(estimates?.concept)}</span>
             </span>
             <span className="text-[#475569]">
               Your Balance: <span className="font-bold text-[#2563EB]">{creditBalance}</span>
@@ -221,7 +226,7 @@ function GenerateConceptModal({
           </button>
           <PrimaryButton
             onClick={submit}
-            disabled={isSubmitting || !selected || creditBalance < 1}
+            disabled={isSubmitting || !selected || creditBalance < (estimates?.concept.required ?? 1)}
             icon={null}
             className="flex-1"
             leadingIcon={isSubmitting ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />}
@@ -241,6 +246,7 @@ interface RecommendationsStepProps {
   onGenerate: (conceptId: string) => Promise<unknown>;
   isGenerating: boolean;
   creditBalance: number;
+  estimates?: CreditEstimates;
   hasMainPhoto: boolean;
   onRender: (conceptId: string) => void;
   startingRenderOf: string | null;
@@ -253,6 +259,7 @@ export function RecommendationsStep({
   onGenerate,
   isGenerating,
   creditBalance,
+  estimates,
   hasMainPhoto,
   onRender,
   startingRenderOf,
@@ -324,6 +331,7 @@ export function RecommendationsStep({
         onSubmit={onGenerate}
         isSubmitting={isGenerating}
         creditBalance={creditBalance}
+        estimates={estimates}
         existing={concepts.map((c) => c.conceptId)}
       />
     </div>

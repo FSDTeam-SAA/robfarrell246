@@ -22,3 +22,11 @@ export function formatDate(value?: string | null) {
 
 export const isFiniteNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
+
+/** "15–25 Credits", "1 Credit"; `times` for several of the same. */
+export function formatCreditRange(estimate: { low: number; high: number } | undefined, times = 1) {
+  if (!estimate) return "—";
+  const low = estimate.low * times;
+  const high = estimate.high * times;
+  return `${low === high ? low : `${low}–${high}`} ${high === 1 ? "Credit" : "Credits"}`;
+}

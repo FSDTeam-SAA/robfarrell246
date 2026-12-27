@@ -423,10 +423,3 @@ export const CONCEPT_CATALOG: Option[] = [
   { value: "apparel_boutique", label: "Apparel Boutique" },
   { value: "laundromat", label: "Laundromat" },
 ];
-
-/**
- * Credits are burned from AI tokens after a run, so these are estimates shown before running.
- * Keep in step with the backend's AI_TOKENS_PER_CREDIT.
- */
-export const ESTIMATED_ANALYSIS_CREDITS = 8;
-export const ESTIMATED_CONCEPT_CREDITS = 5;

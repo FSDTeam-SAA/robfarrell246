@@ -2,6 +2,7 @@ import { api, apiRequest } from "@/lib/api-client";
 import {
   CheckoutSession,
   CreditPackage,
+  CreditEstimates,
   CreditPlanDto,
   CreditLedgerDto,
   CreditLedgerResponse,
@@ -80,4 +81,8 @@ export async function fetchCreditLedger(page: number, limit: number) {
 /** POST /credit-plan/buy/:planId – returns a Stripe Checkout URL */
 export function createCheckout(planId: string) {
   return api.post<CheckoutSession>(`/credit-plan/buy/${planId}`);
+}
+
+export function fetchCreditEstimates() {
+  return api.get<CreditEstimates>("/ai/estimates");
 }

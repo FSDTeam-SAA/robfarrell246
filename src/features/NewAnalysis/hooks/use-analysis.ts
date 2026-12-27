@@ -13,6 +13,7 @@ import {
   startAnalysisRun,
 } from "@/features/Project/api/project.api";
 import { useRenderings } from "@/features/Project/hooks/use-renderings";
+import { useCreditEstimates } from "@/hooks/use-credit-estimates";
 import { useCreditBalance } from "@/hooks/use-profile";
 import { getErrorMessage } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
@@ -56,6 +57,7 @@ export function useAnalysis() {
   const queryClient = useQueryClient();
   const { data: session } = useSession();
   const { creditBalance } = useCreditBalance();
+  const estimates = useCreditEstimates();
 
   // Read once on mount: later router.replace() calls must not re-trigger the draft load.
   const [initialId] = useState(() => searchParams.get("id"));
@@ -228,8 +230,9 @@ export function useAnalysis() {
       return;
     }
     if (step === 6) {
-      if (creditBalance < 1) {
-        toast.error("Insufficient credit balance. Please top up your wallet.");
+      const required = estimates?.analysis.required ?? 1;
+      if (creditBalance < required) {
+        toast.error(`You need at least ${required} credits for this analysis. Please top up your wallet.`);
         return;
       }
       runMutation.mutate();
@@ -286,6 +289,7 @@ export function useAnalysis() {
     isStartingRun: runMutation.isPending,
     isLoadingDraft: draftQuery.isLoading && !initialRun,
     creditBalance,
+    estimates,
     analysisId,
     run,
     runFinished,
