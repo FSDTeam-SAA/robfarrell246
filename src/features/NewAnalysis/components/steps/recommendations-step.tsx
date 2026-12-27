@@ -6,6 +6,7 @@ import { CheckCircle2, Coins, ImageIcon, Loader2, Sparkles, Store, TriangleAlert
 import { toast } from "sonner";
 
 import type { CreditEstimates } from "@/features/Credit/types/credit.types";
+import { isOutOfScoreOrder, ORDER_NOTE } from "@/features/Project/api/concept-order";
 import type { ConceptNote, ConceptPreferences } from "@/features/Project/types/project.types";
 import { formatCreditRange } from "@/lib/format";
 import { CONCEPT_CATALOG } from "../../api/analysis.options";
@@ -116,6 +117,7 @@ function ConceptCard({
               </div>
             ))}
           </dl>
+          {concept.sizeNote && <p className="text-[14px] text-[#92400E]">{concept.sizeNote}</p>}
           <div className="mt-auto flex flex-col gap-4 rounded-[8px] bg-[#F1F5F9] p-3 text-[14px]">
             <p>
               <span className="font-bold text-[#16A34A]">Major Strength:</span>{" "}
@@ -157,16 +159,24 @@ function PreferenceNotice({ preferences }: { preferences: ConceptPreferences }) 
           <p className={`pl-6 font-semibold text-[#92400E] ${notFitting.length ? "mt-3" : ""}`}>
             Also fits, but not in the top 3. Use Generate Another Concept to add one:
           </p>
-          <ConceptNotes items={alsoFit} />
+          <ConceptNotes items={mergeSameReasons(alsoFit)} />
         </>
       )}
     </div>
   );
 }
 
+/** One line per reason, naming every concept it applies to. */
+function mergeSameReasons(items: ConceptNote[]): ConceptNote[] {
+  return [...new Set(items.map((item) => item.reason))].map((reason) => {
+    const same = items.filter((item) => item.reason === reason);
+    return { concept_id: same[0].concept_id, name: same.map((item) => item.name).join(", "), reason };
+  });
+}
+
 function ConceptNotes({ items }: { items: ConceptNote[] }) {
   return (
-    <ul className="mt-2 grid list-disc gap-1 pl-10 md:grid-cols-2">
+    <ul className={`mt-2 grid list-disc gap-x-10 gap-y-1 pl-10 ${items.length > 1 ? "md:grid-cols-2" : ""}`}>
       {items.map((item) => (
         <li key={item.concept_id}>
           <b className="font-semibold text-[#0F172A]">{item.name}:</b> {item.reason}
@@ -341,6 +351,9 @@ export function RecommendationsStep({
 
         <div className="p-5">
           {preferences && <PreferenceNotice preferences={preferences} />}
+          {isOutOfScoreOrder(concepts.map((concept) => concept.fitScore)) && (
+            <p className="mb-5 text-[14px] text-[#475569]">{ORDER_NOTE}</p>
+          )}
           {concepts.length ? (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {concepts.map((concept, index) => (

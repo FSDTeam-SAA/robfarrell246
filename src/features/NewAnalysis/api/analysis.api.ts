@@ -44,6 +44,8 @@ export function createEmptyForm(): AnalysisFormData {
     parking: "",
     signage: "",
     zoning: "",
+    greaseTrap: "",
+    kitchenHood: "",
     systems: {
       plumbing: emptySystem(),
       hvac: emptySystem(),
@@ -149,6 +151,8 @@ export function toAnalysisPayload(
       parking_availability: orUndefined(form.parking),
       signage_availability: orUndefined(form.signage),
       zoning_permitted_use: orUndefined(form.zoning),
+      existing_grease_trap: orUndefined(form.greaseTrap),
+      existing_kitchen_hood: orUndefined(form.kitchenHood),
     },
     systems: {
       plumbing: {
@@ -255,6 +259,8 @@ export function fromAnalysisDto(dto: PropertyAnalysisDto): AnalysisFormData {
     parking: str(space.parking_availability),
     signage: str(space.signage_availability),
     zoning: str(space.zoning_permitted_use),
+    greaseTrap: str(space.existing_grease_trap),
+    kitchenHood: str(space.existing_kitchen_hood),
     systems: {
       plumbing,
       hvac,
@@ -371,6 +377,7 @@ interface CardInputs {
   rationale?: string | null;
   fit?: FitResult | null;
   cost?: CostResult | null;
+  sizeNote?: string | null;
   competitorCount?: number;
   competitorCountLimit?: number;
 }
@@ -408,6 +415,7 @@ export function buildConceptCard(input: CardInputs, form: AnalysisFormData): Con
     netInvestment,
     strength: fit?.strengths?.[0] || fit?.reasons?.[0] || "—",
     risk: fit?.risks?.[0] || fit?.weaknesses?.[0] || "—",
+    sizeNote: input.sizeNote ?? null,
     imageUrl: null,
     rendering: null,
   };
@@ -442,6 +450,7 @@ export function conceptCardsFromResults(
         score: c.score,
         rationale: c.rationale,
         fit: c.fit,
+        sizeNote: c.size_note,
         cost: cost?.concept_id === c.concept_id ? cost : c.cost,
         // The search covers the businesses that compete with one concept, the lead one.
         competitorCount:

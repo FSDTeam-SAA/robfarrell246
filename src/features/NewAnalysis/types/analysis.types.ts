@@ -43,6 +43,9 @@ export interface AnalysisFormData {
   parking: string;
   signage: string;
   zoning: string;
+  /** Yes, No or Unsure; empty when not answered. */
+  greaseTrap: string;
+  kitchenHood: string;
   systems: Record<SystemKey, SystemAnswers>;
 
   // Step 3 — Photos & Floor Plan
@@ -80,6 +83,8 @@ export interface ConceptCardData {
   netInvestment: string;
   strength: string;
   risk: string;
+  /** Set when the space is a little outside the usual size of the concept. */
+  sizeNote: string | null;
   /** First AI rendering; null while none exists. */
   imageUrl: string | null;
   rendering: RenderingState | null;

@@ -1,6 +1,7 @@
 import { Sparkles } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { isOutOfScoreOrder, ORDER_NOTE } from "../api/concept-order";
 import type { WorkspaceConcept } from "../api/workspace.mappers";
 
 export function ConceptOpportunities({
@@ -22,6 +23,10 @@ export function ConceptOpportunities({
         </h3>
         {active && <p className="text-[14px] font-medium text-[#2563EB]">Active: Concept #{active.rank}</p>}
       </div>
+
+      {isOutOfScoreOrder(concepts.map((concept) => concept.fitScore)) && (
+        <p className="mt-2 text-[14px] text-[#475569]">{ORDER_NOTE}</p>
+      )}
 
       <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {concepts.map((concept) => {

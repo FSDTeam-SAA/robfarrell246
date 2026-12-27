@@ -121,6 +121,12 @@ export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance, esti
               ],
               ["Utilities", utilities],
               ["Zoning", form.zoning],
+              [
+                "Kitchen",
+                [form.greaseTrap && `Grease trap (${form.greaseTrap.toLowerCase()})`, form.kitchenHood && `Hood (${form.kitchenHood.toLowerCase()})`]
+                  .filter(Boolean)
+                  .join(", "),
+              ],
             ]}
           />
           <ReviewPanel

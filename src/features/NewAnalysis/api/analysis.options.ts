@@ -35,6 +35,8 @@ export const SPACE_CONDITIONS: Option[] = [
   { value: "other", label: "Other" },
 ];
 
+export const YES_NO_UNSURE: Option[] = ["Yes", "No", "Unsure"].map((value) => ({ value, label: value }));
+
 export const LEASE_TYPES: Option[] = [
   { value: "NNN", label: "NNN" },
   { value: "NN", label: "NN" },

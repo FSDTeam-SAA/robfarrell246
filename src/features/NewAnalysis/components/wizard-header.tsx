@@ -71,7 +71,7 @@ export function WizardHeader({
 
         {/* Stepper */}
         <div className="overflow-x-auto p-6">
-          <ol className="grid min-w-[880px] grid-cols-8 gap-4">
+          <ol className="grid min-w-[1040px] grid-cols-[repeat(7,minmax(0,1fr))_minmax(150px,1fr)] gap-3">
             {WIZARD_STEPS.map((label, index) => {
               const number = (index + 1) as WizardStep;
               const done = number < step;
@@ -99,7 +99,7 @@ export function WizardHeader({
                     />
                     <span
                       className={cn(
-                        "text-[14px] xl:text-[16px]",
+                        "text-[14px]",
                         done && "font-bold text-[#16A34A]",
                         current && "font-bold text-[#2563EB]",
                         !done && !current && "font-medium text-[#64748B]",

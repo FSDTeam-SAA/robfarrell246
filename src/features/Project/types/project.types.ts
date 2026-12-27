@@ -230,6 +230,7 @@ export interface AiConcept {
   fit?: FitScoreResult;
   /** The owner asked for this concept or its category. */
   preferred?: boolean;
+  size_note?: string | null;
   cost?: AiCostEstimate | null;
 }
 
