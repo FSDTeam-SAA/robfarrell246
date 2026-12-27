@@ -32,7 +32,8 @@ export function RenderingStudioDialog({
       <DialogContent className="max-h-[90vh] max-w-[720px] overflow-y-auto rounded-[8px]">
         <h2 className="text-[20px] font-bold text-[#0F172A]">AI Rendering Studio</h2>
         <p className="mt-2 text-[14px] text-[#475569]">
-          Choose a concept and the photos to transform. Each photo makes one picture and uses AI credits.
+          Choose a concept and the photos to transform. One photo gives you a few versions; several photos give one
+          picture each. Renderings use AI credits.
         </p>
 
         <label className="mt-5 flex flex-col gap-2 text-[14px] font-medium text-[#0F172A]">

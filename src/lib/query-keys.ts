@@ -6,6 +6,7 @@ export const queryKeys = {
   /** Under "credit-usage" so refreshing the usage refreshes these too. */
   creditLedger: (page: number, limit: number) => ["credit-usage", "ledger", page, limit] as const,
   creditUsageAll: ["credit-usage"] as const,
+  creditEstimates: ["credit-estimates"] as const,
   paymentCheck: ["payment-check"] as const,
   notifications: (filter: string) => ["notifications", filter] as const,
   notificationsAll: ["notifications"] as const,

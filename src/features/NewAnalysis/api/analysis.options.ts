@@ -35,6 +35,8 @@ export const SPACE_CONDITIONS: Option[] = [
   { value: "other", label: "Other" },
 ];
 
+export const YES_NO_UNSURE: Option[] = ["Yes", "No", "Unsure"].map((value) => ({ value, label: value }));
+
 export const LEASE_TYPES: Option[] = [
   { value: "NNN", label: "NNN" },
   { value: "NN", label: "NN" },
@@ -328,7 +330,7 @@ export const SYSTEMS: SystemDefinition[] = [
       "Repair Sprinkler System",
       "Upgrade Fire Alarm",
       "Install Fire Alarm System",
-      "Replace Electrical Panels",
+      "Replace Fire Alarm Panel",
       "Install Sprinkler System",
       "Kitchen Suppression System",
       "Other",
@@ -423,10 +425,3 @@ export const CONCEPT_CATALOG: Option[] = [
   { value: "apparel_boutique", label: "Apparel Boutique" },
   { value: "laundromat", label: "Laundromat" },
 ];
-
-/**
- * Credits are burned from AI tokens after a run, so these are estimates shown before running.
- * Keep in step with the backend's AI_TOKENS_PER_CREDIT.
- */
-export const ESTIMATED_ANALYSIS_CREDITS = 8;
-export const ESTIMATED_CONCEPT_CREDITS = 5;

@@ -9,9 +9,11 @@ import { toast } from "sonner";
 import {
   fetchAiRun,
   fetchAnalysis,
-  fetchRenderings,
+  requestRendering,
   startAnalysisRun,
 } from "@/features/Project/api/project.api";
+import { useRenderings } from "@/features/Project/hooks/use-renderings";
+import { useCreditEstimates } from "@/hooks/use-credit-estimates";
 import { useCreditBalance } from "@/hooks/use-profile";
 import { getErrorMessage } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
@@ -32,13 +34,11 @@ import {
   runFitScore,
   saveDraft,
   syncAssets,
+  withRendering,
 } from "../api/analysis.api";
 
 const ACTIVE = ["pending", "running"];
 const FINISHED = ["completed", "partial"];
-/** The backend renders this many top concepts by itself when a main photo exists. */
-const AUTO_RENDERED = 3;
-const RENDER_WAIT_MS = 5 * 60_000;
 
 function validate(step: WizardStep, form: AnalysisFormData): string | null {
   if (step === 1) {
@@ -57,6 +57,7 @@ export function useAnalysis() {
   const queryClient = useQueryClient();
   const { data: session } = useSession();
   const { creditBalance } = useCreditBalance();
+  const estimates = useCreditEstimates();
 
   // Read once on mount: later router.replace() calls must not re-trigger the draft load.
   const [initialId] = useState(() => searchParams.get("id"));
@@ -102,17 +103,11 @@ export function useAnalysis() {
   const runPartial = run?.status === "partial";
 
   const hasMainPhoto = form.mainPhotos.length > 0;
-  const renderingsQuery = useQuery({
-    queryKey: queryKeys.renderings(analysisId ?? ""),
-    queryFn: () => fetchRenderings(analysisId as string),
-    enabled: !!analysisId && runFinished,
-    refetchInterval: (query) => {
-      const done = query.state.data?.concepts.filter((c) => c.visualizations.length).length ?? 0;
-      const since = run?.completedAt ? Date.now() - new Date(run.completedAt).getTime() : 0;
-      return hasMainPhoto && done < AUTO_RENDERED && since < RENDER_WAIT_MS ? 5000 : false;
-    },
+  const renderingsQuery = useRenderings(analysisId, {
+    enabled: runFinished,
+    completedAt: run?.completedAt,
+    hasMainPhoto,
   });
-  const rendered = renderingsQuery.data?.concepts.filter((c) => c.visualizations.length).length ?? 0;
 
   const goTo = useCallback((next: WizardStep) => {
     setStep(next);
@@ -214,6 +209,19 @@ export function useAnalysis() {
     onError: (error) => toast.error(getErrorMessage(error, "Failed to generate the concept.")),
   });
 
+  const renderMutation = useMutation({
+    mutationFn: async (conceptId: string) => {
+      const photo = form.mainPhotos[0];
+      if (!analysisId || !photo) throw new Error("Add a main photo first.");
+      return requestRendering(analysisId, conceptId, [photo]);
+    },
+    onSuccess: () => {
+      toast.success("Rendering started. It appears here when it is ready.");
+      return queryClient.invalidateQueries({ queryKey: queryKeys.renderings(analysisId ?? "") });
+    },
+    onError: (error) => toast.error(getErrorMessage(error, "Failed to start the rendering.")),
+  });
+
   // ─── Navigation ───
   const next = () => {
     const error = validate(step, form);
@@ -222,8 +230,9 @@ export function useAnalysis() {
       return;
     }
     if (step === 6) {
-      if (creditBalance < 1) {
-        toast.error("Insufficient credit balance. Please top up your wallet.");
+      const required = estimates?.analysis.required ?? 1;
+      if (creditBalance < required) {
+        toast.error(`You need at least ${required} credits for this analysis. Please top up your wallet.`);
         return;
       }
       runMutation.mutate();
@@ -258,7 +267,10 @@ export function useAnalysis() {
   const retryRun = () => runMutation.mutate();
 
   const concepts = useMemo(
-    () => [...conceptCardsFromResults(run?.results, form, renderingsQuery.data), ...extraConcepts],
+    () =>
+      [...conceptCardsFromResults(run?.results, form), ...extraConcepts].map((card) =>
+        withRendering(card, renderingsQuery.data),
+      ),
     [run?.results, form, renderingsQuery.data, extraConcepts],
   );
 
@@ -277,6 +289,7 @@ export function useAnalysis() {
     isStartingRun: runMutation.isPending,
     isLoadingDraft: draftQuery.isLoading && !initialRun,
     creditBalance,
+    estimates,
     analysisId,
     run,
     runFinished,
@@ -285,8 +298,11 @@ export function useAnalysis() {
     runErrors: run?.errors ?? [],
     retryRun,
     concepts,
-    isRendering: hasMainPhoto && runFinished && rendered < AUTO_RENDERED,
+    preferences: run?.results?.preferences ?? null,
     hasMainPhoto,
+    /** Concept whose rendering is being requested right now. */
+    startingRenderOf: renderMutation.isPending ? renderMutation.variables : null,
+    renderConcept: (conceptId: string) => renderMutation.mutate(conceptId),
     generateConcept: (conceptId: string) => conceptMutation.mutateAsync(conceptId),
     isGeneratingConcept: conceptMutation.isPending,
   };

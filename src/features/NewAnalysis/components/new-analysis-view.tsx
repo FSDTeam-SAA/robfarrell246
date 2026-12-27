@@ -78,6 +78,7 @@ function AnalysisWizard() {
           onRun={w.next}
           isRunning={w.isStartingRun}
           creditBalance={w.creditBalance}
+          estimates={w.estimates}
         />
       )}
       {w.step === 7 && (
@@ -98,12 +99,15 @@ function AnalysisWizard() {
         <RecommendationsStep
           form={w.form}
           concepts={w.concepts}
+          preferences={w.preferences}
           onOpenWorkspace={openWorkspace}
           onGenerate={w.generateConcept}
           isGenerating={w.isGeneratingConcept}
           creditBalance={w.creditBalance}
-          isRendering={w.isRendering}
+          estimates={w.estimates}
           hasMainPhoto={w.hasMainPhoto}
+          onRender={w.renderConcept}
+          startingRenderOf={w.startingRenderOf}
         />
       )}
     </section>

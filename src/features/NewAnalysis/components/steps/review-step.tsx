@@ -1,11 +1,13 @@
 "use client";
 
 import { ReactNode } from "react";
+import Link from "next/link";
 import { Coins, Loader2, Sparkles } from "lucide-react";
 
+import type { CreditEstimates } from "@/features/Credit/types/credit.types";
+import { formatCreditRange } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  ESTIMATED_ANALYSIS_CREDITS,
   RENT_UNITS,
   SPACE_CONDITIONS,
   SPACE_TYPES,
@@ -57,9 +59,13 @@ interface ReviewStepProps {
   onRun: () => void;
   isRunning: boolean;
   creditBalance: number;
+  estimates?: CreditEstimates;
 }
 
-export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance }: ReviewStepProps) {
+export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance, estimates }: ReviewStepProps) {
+  const required = estimates?.analysis.required ?? 1;
+  const canRun = creditBalance >= required;
+  const renderings = estimates?.autoRenderings ?? 3;
   const percent = completeness(form);
   const sqft = Number(form.squareFootage);
   const photos = form.mainPhotos.length + form.additionalPhotos.length;
@@ -115,6 +121,12 @@ export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance }: Re
               ],
               ["Utilities", utilities],
               ["Zoning", form.zoning],
+              [
+                "Kitchen",
+                [form.greaseTrap && `Grease trap (${form.greaseTrap.toLowerCase()})`, form.kitchenHood && `Hood (${form.kitchenHood.toLowerCase()})`]
+                  .filter(Boolean)
+                  .join(", "),
+              ],
             ]}
           />
           <ReviewPanel
@@ -143,26 +155,46 @@ export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance }: Re
             </span>
             <div className="flex flex-col gap-2">
               <p className="text-[18px] font-semibold text-[#0F172A]">
-                Estimated Credit Usage: {ESTIMATED_ANALYSIS_CREDITS} Credits
+                Estimated Credit Usage: {formatCreditRange(estimates?.analysis)}
               </p>
               <p className="text-[14px] text-[#475569]">
                 Includes Census demographics, competitor mapping, top 3 AI tenant concepts, CapEx estimate, and narrative
-                brief.{" "}
-                {form.mainPhotos.length
-                  ? "3 AI concept renderings are then made from your main photo and use extra credits."
-                  : "Add a main photo to also get 3 AI concept renderings."}
+                brief. {estimates?.analysis.sampleSize ? "The range comes from recent analyses. " : ""}You are charged
+                for what the run really uses; a failed run is free.
               </p>
+              {renderings > 0 && (
+                <p className="text-[14px] text-[#475569]">
+                  {form.mainPhotos.length ? (
+                    <>
+                      <b className="font-semibold text-[#0F172A]">
+                        AI Renderings: about {formatCreditRange(estimates?.rendering, renderings)} extra
+                      </b>{" "}
+                      for {renderings} concept renderings made from your main photo after the analysis.
+                    </>
+                  ) : (
+                    `Add a main photo to also get ${renderings} AI concept renderings.`
+                  )}
+                </p>
+              )}
               <p className="mt-4 text-[14px] text-[#475569]">
                 Your Balance:{" "}
-                <span className={cn("font-bold", creditBalance > 0 ? "text-[#2563EB]" : "text-[#DC2626]")}>
+                <span className={cn("font-bold", canRun ? "text-[#2563EB]" : "text-[#DC2626]")}>
                   {creditBalance} Credits
                 </span>
               </p>
+              {!canRun && (
+                <p className="text-[14px] text-[#DC2626]">
+                  You need at least {required} credits to run this analysis.{" "}
+                  <Link href="/Credit" className="font-medium underline">
+                    Buy credits
+                  </Link>
+                </p>
+              )}
             </div>
           </div>
           <PrimaryButton
             onClick={onRun}
-            disabled={isRunning}
+            disabled={isRunning || !canRun}
             icon={null}
             leadingIcon={isRunning ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />}
           >

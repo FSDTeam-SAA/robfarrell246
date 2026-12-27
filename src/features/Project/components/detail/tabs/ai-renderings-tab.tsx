@@ -1,14 +1,14 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { Camera, Check, ChevronRight, Copy, Cpu, Download, Layers, Maximize2, Palette, Sparkles, X } from "lucide-react";
+import { Camera, Check, ChevronRight, Copy, Cpu, Download, Layers, Maximize2, Palette, Sparkles, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { DataNotConnected } from "@/components/shared/data-not-connected";
 import { downloadFile } from "@/lib/download";
 import { formatDate, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { budgetOf, perSqft, type Workspace, type WorkspaceConcept } from "../../../api/workspace.mappers";
+import { budgetOf, formatTi, perSqft, type Workspace, type WorkspaceConcept } from "../../../api/workspace.mappers";
 import type { ProjectActions } from "../../../hooks/use-project-detail";
 import { ActionButton, AnalysisCard, DataGrid, StatusBadge } from "../analysis-ui";
 import { EstimatePrompt } from "../estimate-prompt";
@@ -55,6 +55,8 @@ export function AiRenderingsTab({
   const budget = budgetOf(concept, workspace);
   const brief = shown?.brief ?? concept.rationale;
   const photo = shown?.source ?? photos[0] ?? null;
+  const isRendering = actions.isRendering || concept.rendering?.status === "running";
+  const failed = !isRendering && concept.rendering?.status === "failed";
 
   const copyBrief = async () => {
     if (!brief) return;
@@ -164,9 +166,11 @@ export function AiRenderingsTab({
             <p className="mt-2 line-clamp-2 text-[16px] text-[#475569]">
               {shown
                 ? (shown.brief ?? `Made from your photo${shown.source ? ` "${shown.source.name}"` : ""}.`)
-                : actions.isRendering
+                : isRendering
                   ? "The rendering is being made. It appears here when it is ready."
-                  : "No rendering has been made for this concept yet."}
+                  : failed
+                    ? "The last rendering of this concept failed."
+                    : "No rendering has been made for this concept yet."}
             </p>
           </div>
           <div className="flex flex-wrap gap-4">
@@ -179,6 +183,25 @@ export function AiRenderingsTab({
           </div>
         </div>
 
+        {failed && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-[8px] border border-[#FECACA] bg-[#FEF2F2] p-4"
+          >
+            <p className="flex min-w-0 flex-1 basis-[280px] items-start gap-2 text-[14px] text-[#991B1B]">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>
+                <b>Rendering failed.</b> {concept.rendering?.reason} No credits were charged.
+              </span>
+            </p>
+            {photo && (
+              <ActionButton onClick={() => render(concept.conceptId, [photo])}>
+                <Sparkles className="size-5" aria-hidden="true" /> Try Again
+              </ActionButton>
+            )}
+          </div>
+        )}
+
         <ImageCompare
           title={`${concept.name} • ${shown?.title ?? "Current Space"}`}
           subtitle={concept.category}
@@ -187,7 +210,7 @@ export function AiRenderingsTab({
           after={shown?.url ?? null}
           tier={budget && sqft ? `Expected cost: ${perSqft(budget.gross.expected, sqft)}` : null}
           onRegenerate={photo ? () => render(concept.conceptId, [photo]) : undefined}
-          isRegenerating={actions.isRendering}
+          isRegenerating={isRendering}
           stage={stage}
           onFullScreen={fullScreen}
         />
@@ -223,7 +246,9 @@ export function AiRenderingsTab({
             </div>
           ) : (
             <p className="p-5 text-[14px] text-[#475569]">
-              {photos.length
+              {isRendering
+                ? "The rendering is being made. It appears here when it is ready."
+                : photos.length
                 ? "Use the AI Rendering Studio to make the first picture of this concept."
                 : "Renderings need a photo of the space. This property has none."}
             </p>
@@ -333,7 +358,7 @@ export function AiRenderingsTab({
               />
               <Fact
                 label="Landlord TI Contribution"
-                value={lease.tiPsf && sqft ? `${formatUsd(lease.tiPsf * sqft)} ($${lease.tiPsf}/SF TI)` : "Not set"}
+                value={lease.tiPsf !== null && sqft ? `${formatUsd(lease.tiPsf * sqft)} (${formatTi(lease)} TI)` : "Not set"}
               />
             </div>
           </div>
@@ -346,7 +371,7 @@ export function AiRenderingsTab({
           concepts={workspace.concepts}
           conceptId={concept.conceptId}
           photos={photos}
-          isBusy={actions.isRendering}
+          isBusy={isRendering}
           onStart={(conceptId, chosen) => {
             onSelectConcept(conceptId);
             render(conceptId, chosen);

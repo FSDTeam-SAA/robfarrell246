@@ -10,6 +10,7 @@ import type {
   RenderingsDto,
 } from "@/features/Project/types/project.types";
 import { api } from "@/lib/api-client";
+import { formatCompetitorCount } from "@/features/Project/api/workspace.mappers";
 import { formatUsdRange, formatUsdShort } from "@/lib/format";
 import type {
   AnalysisFormData,
@@ -43,6 +44,8 @@ export function createEmptyForm(): AnalysisFormData {
     parking: "",
     signage: "",
     zoning: "",
+    greaseTrap: "",
+    kitchenHood: "",
     systems: {
       plumbing: emptySystem(),
       hvac: emptySystem(),
@@ -148,6 +151,8 @@ export function toAnalysisPayload(
       parking_availability: orUndefined(form.parking),
       signage_availability: orUndefined(form.signage),
       zoning_permitted_use: orUndefined(form.zoning),
+      existing_grease_trap: orUndefined(form.greaseTrap),
+      existing_kitchen_hood: orUndefined(form.kitchenHood),
     },
     systems: {
       plumbing: {
@@ -254,6 +259,8 @@ export function fromAnalysisDto(dto: PropertyAnalysisDto): AnalysisFormData {
     parking: str(space.parking_availability),
     signage: str(space.signage_availability),
     zoning: str(space.zoning_permitted_use),
+    greaseTrap: str(space.existing_grease_trap),
+    kitchenHood: str(space.existing_kitchen_hood),
     systems: {
       plumbing,
       hvac,
@@ -370,8 +377,9 @@ interface CardInputs {
   rationale?: string | null;
   fit?: FitResult | null;
   cost?: CostResult | null;
+  sizeNote?: string | null;
   competitorCount?: number;
-  imageUrl?: string | null;
+  competitorCountLimit?: number;
 }
 
 export function buildConceptCard(input: CardInputs, form: AnalysisFormData): ConceptCardData {
@@ -394,7 +402,7 @@ export function buildConceptCard(input: CardInputs, form: AnalysisFormData): Con
   }
 
   const competitors =
-    input.competitorCount !== undefined ? ` (${input.competitorCount} competitors nearby)` : "";
+    input.competitorCount !== undefined ? ` (${formatCompetitorCount(input.competitorCount, input.competitorCountLimit)} competitors nearby)` : "";
 
   return {
     conceptId: input.conceptId,
@@ -407,24 +415,31 @@ export function buildConceptCard(input: CardInputs, form: AnalysisFormData): Con
     netInvestment,
     strength: fit?.strengths?.[0] || fit?.reasons?.[0] || "—",
     risk: fit?.risks?.[0] || fit?.weaknesses?.[0] || "—",
-    imageUrl: input.imageUrl ?? null,
+    sizeNote: input.sizeNote ?? null,
+    imageUrl: null,
+    rendering: null,
   };
 }
 
-/** Newest rendering of a concept, if one exists. */
-export const renderedImage = (renderings: RenderingsDto | undefined, conceptId: string) =>
-  renderings?.concepts.find((c) => c.conceptId === conceptId)?.visualizations[0]?.images[0]?.url ?? null;
+/** Adds the newest picture of the concept and what became of its last rendering. */
+export function withRendering(card: ConceptCardData, renderings: RenderingsDto | undefined): ConceptCardData {
+  const found = renderings?.concepts.find((c) => c.conceptId === card.conceptId);
+  return {
+    ...card,
+    imageUrl: found?.visualizations[0]?.images[0]?.url ?? null,
+    rendering: found?.rendering ?? null,
+  };
+}
 
-/** Top 3 concepts from a finished `analysis_run`. Cost is only priced for the lead concept. */
+/** Top 3 concepts from a finished `analysis_run`. Older runs priced only the lead concept. */
 export function conceptCardsFromResults(
   results: AnalysisRunResults | null | undefined,
   form: AnalysisFormData,
-  renderings?: RenderingsDto,
 ): ConceptCardData[] {
   const concepts = results?.concepts ?? [];
   const cost = results?.cost;
   const market = results?.market as
-    | { competitors?: unknown[]; competitor_concept_id?: string | null }
+    | { competitors?: unknown[]; competitor_concept_id?: string | null; competitor_count_limit?: number }
     | undefined;
 
   return concepts.slice(0, 3).map((c) =>
@@ -435,11 +450,12 @@ export function conceptCardsFromResults(
         score: c.score,
         rationale: c.rationale,
         fit: c.fit,
-        cost: cost?.concept_id === c.concept_id ? cost : null,
+        sizeNote: c.size_note,
+        cost: cost?.concept_id === c.concept_id ? cost : c.cost,
         // The search covers the businesses that compete with one concept, the lead one.
         competitorCount:
           market?.competitor_concept_id === c.concept_id ? market.competitors?.length : undefined,
-        imageUrl: renderedImage(renderings, c.concept_id),
+        competitorCountLimit: market?.competitor_count_limit,
       },
       form,
     ),

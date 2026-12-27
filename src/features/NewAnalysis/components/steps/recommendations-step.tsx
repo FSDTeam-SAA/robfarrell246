@@ -1,25 +1,74 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Coins, ImageIcon, Loader2, Sparkles, Store, X, XCircle } from "lucide-react";
+import { CheckCircle2, Coins, ImageIcon, Loader2, Sparkles, Store, TriangleAlert, X, XCircle } from "lucide-react";
 
 import { toast } from "sonner";
 
-import { CONCEPT_CATALOG, ESTIMATED_CONCEPT_CREDITS } from "../../api/analysis.options";
+import type { CreditEstimates } from "@/features/Credit/types/credit.types";
+import { isOutOfScoreOrder, ORDER_NOTE } from "@/features/Project/api/concept-order";
+import type { ConceptNote, ConceptPreferences } from "@/features/Project/types/project.types";
+import { formatCreditRange } from "@/lib/format";
+import { CONCEPT_CATALOG } from "../../api/analysis.options";
 import { parseAddress } from "../../api/analysis.api";
 import type { AnalysisFormData, ConceptCardData } from "../../types/analysis.types";
 import { PrimaryButton, SelectInput, StepCard } from "../wizard-ui";
+
+/** What stands in for the picture: being made, failed and why, or not made yet. */
+function RenderingPlaceholder({
+  concept,
+  hasMainPhoto,
+  isStarting,
+  onRender,
+}: {
+  concept: ConceptCardData;
+  hasMainPhoto: boolean;
+  isStarting: boolean;
+  onRender: () => void;
+}) {
+  const running = isStarting || concept.rendering?.status === "running";
+  const failed = !running && concept.rendering?.status === "failed";
+  const Icon = running ? Loader2 : failed ? TriangleAlert : ImageIcon;
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#E2E8F0] px-6 pt-8 text-center text-[14px] text-[#475569]">
+      <Icon
+        className={`size-8 ${running ? "animate-spin text-[#2563EB]" : failed ? "text-[#DC2626]" : "text-[#94A3B8]"}`}
+        aria-hidden="true"
+      />
+      {running && <p>AI rendering in progress...</p>}
+      {failed && (
+        <p>
+          <b className="text-[#B91C1C]">Rendering failed.</b> {concept.rendering?.reason} No credits were charged.
+        </p>
+      )}
+      {!running && !failed && (
+        <p>{hasMainPhoto ? "No AI rendering has been made yet." : "Add a main photo to get AI renderings"}</p>
+      )}
+      {!running && hasMainPhoto && (
+        <button
+          type="button"
+          onClick={onRender}
+          className="mt-1 cursor-pointer rounded-[4px] border border-[#2563EB] bg-white px-4 py-2 font-medium text-[#2563EB] hover:bg-[#EFF6FF]"
+        >
+          {failed ? "Try Again" : "Create Rendering"}
+        </button>
+      )}
+    </div>
+  );
+}
 
 function ConceptCard({
   concept,
   rank,
   onOpen,
-  imageNote,
+  ...rendering
 }: {
   concept: ConceptCardData;
   rank: number;
   onOpen: () => void;
-  imageNote: string;
+  hasMainPhoto: boolean;
+  isStarting: boolean;
+  onRender: () => void;
 }) {
   const rows: [string, string, string][] = [
     ["Market Demand:", concept.marketDemand, "text-[#0F172A]"],
@@ -39,10 +88,7 @@ function ConceptCard({
             className="absolute inset-0 h-full w-full object-cover"
           />
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#E2E8F0] px-6 text-center text-[14px] text-[#475569]">
-            <ImageIcon className="size-8 text-[#94A3B8]" aria-hidden="true" />
-            {imageNote}
-          </div>
+          <RenderingPlaceholder concept={concept} {...rendering} />
         )}
         <div className="relative flex items-center justify-between gap-2">
           <span className="rounded-[6px] bg-[#0F172A] px-2 py-1 text-[14px] font-medium text-white">#{rank} Concept</span>
@@ -71,6 +117,7 @@ function ConceptCard({
               </div>
             ))}
           </dl>
+          {concept.sizeNote && <p className="text-[14px] text-[#92400E]">{concept.sizeNote}</p>}
           <div className="mt-auto flex flex-col gap-4 rounded-[8px] bg-[#F1F5F9] p-3 text-[14px]">
             <p>
               <span className="font-bold text-[#16A34A]">Major Strength:</span>{" "}
@@ -90,12 +137,62 @@ function ConceptCard({
   );
 }
 
+/** Requested concepts that are not recommended, each with its reason. */
+function PreferenceNotice({ preferences }: { preferences: ConceptPreferences }) {
+  const { requested, not_fitting: notFitting, also_fit: alsoFit = [] } = preferences;
+  if (!notFitting.length && !alsoFit.length) return null;
+  return (
+    <div className="mb-5 rounded-[8px] border border-[#FDE68A] bg-[#FFFBEB] p-4 text-[14px] text-[#475569]">
+      {notFitting.length > 0 && (
+        <>
+          <p className="flex items-start gap-2 font-semibold text-[#92400E]">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {notFitting.length === requested.length
+              ? "None of your preferred concepts fits this space, so the best other matches are shown."
+              : "Your preferred concepts come first. Some of them do not fit this space:"}
+          </p>
+          <ConceptNotes items={notFitting} />
+        </>
+      )}
+      {alsoFit.length > 0 && (
+        <>
+          <p className={`pl-6 font-semibold text-[#92400E] ${notFitting.length ? "mt-3" : ""}`}>
+            Also fits, but not in the top 3. Use Generate Another Concept to add one:
+          </p>
+          <ConceptNotes items={mergeSameReasons(alsoFit)} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** One line per reason, naming every concept it applies to. */
+function mergeSameReasons(items: ConceptNote[]): ConceptNote[] {
+  return [...new Set(items.map((item) => item.reason))].map((reason) => {
+    const same = items.filter((item) => item.reason === reason);
+    return { concept_id: same[0].concept_id, name: same.map((item) => item.name).join(", "), reason };
+  });
+}
+
+function ConceptNotes({ items }: { items: ConceptNote[] }) {
+  return (
+    <ul className={`mt-2 grid list-disc gap-x-10 gap-y-1 pl-10 ${items.length > 1 ? "md:grid-cols-2" : ""}`}>
+      {items.map((item) => (
+        <li key={item.concept_id}>
+          <b className="font-semibold text-[#0F172A]">{item.name}:</b> {item.reason}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function GenerateConceptModal({
   open,
   onClose,
   onSubmit,
   isSubmitting,
   creditBalance,
+  estimates,
   existing,
 }: {
   open: boolean;
@@ -103,6 +200,7 @@ function GenerateConceptModal({
   onSubmit: (conceptId: string) => Promise<unknown>;
   isSubmitting: boolean;
   creditBalance: number;
+  estimates?: CreditEstimates;
   existing: string[];
 }) {
   const options = CONCEPT_CATALOG.filter((c) => !existing.includes(c.value));
@@ -159,7 +257,8 @@ function GenerateConceptModal({
           <div className="flex items-center justify-between gap-4 rounded-[4px] bg-[#FFFBEB] px-4 py-3 text-[14px]">
             <span className="flex items-center gap-2 text-[#475569]">
               <Coins className="size-5 text-[#F59E0B]" />
-              Credit Cost: <span className="font-bold text-[#F59E0B]">{ESTIMATED_CONCEPT_CREDITS} Credits</span>
+              Estimated Cost:{" "}
+              <span className="font-bold text-[#F59E0B]">{formatCreditRange(estimates?.concept)}</span>
             </span>
             <span className="text-[#475569]">
               Your Balance: <span className="font-bold text-[#2563EB]">{creditBalance}</span>
@@ -179,7 +278,7 @@ function GenerateConceptModal({
           </button>
           <PrimaryButton
             onClick={submit}
-            disabled={isSubmitting || !selected || creditBalance < 1}
+            disabled={isSubmitting || !selected || creditBalance < (estimates?.concept.required ?? 1)}
             icon={null}
             className="flex-1"
             leadingIcon={isSubmitting ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />}
@@ -195,23 +294,29 @@ function GenerateConceptModal({
 interface RecommendationsStepProps {
   form: AnalysisFormData;
   concepts: ConceptCardData[];
+  preferences: ConceptPreferences | null;
   onOpenWorkspace: (conceptId: string) => void;
   onGenerate: (conceptId: string) => Promise<unknown>;
   isGenerating: boolean;
   creditBalance: number;
-  isRendering: boolean;
+  estimates?: CreditEstimates;
   hasMainPhoto: boolean;
+  onRender: (conceptId: string) => void;
+  startingRenderOf: string | null;
 }
 
 export function RecommendationsStep({
   form,
   concepts,
+  preferences,
   onOpenWorkspace,
   onGenerate,
   isGenerating,
   creditBalance,
-  isRendering,
+  estimates,
   hasMainPhoto,
+  onRender,
+  startingRenderOf,
 }: RecommendationsStepProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const { street, city } = parseAddress(form.address);
@@ -245,6 +350,10 @@ export function RecommendationsStep({
         </header>
 
         <div className="p-5">
+          {preferences && <PreferenceNotice preferences={preferences} />}
+          {isOutOfScoreOrder(concepts.map((concept) => concept.fitScore)) && (
+            <p className="mb-5 text-[14px] text-[#475569]">{ORDER_NOTE}</p>
+          )}
           {concepts.length ? (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {concepts.map((concept, index) => (
@@ -253,13 +362,9 @@ export function RecommendationsStep({
                   concept={concept}
                   rank={index + 1}
                   onOpen={() => onOpenWorkspace(concept.conceptId)}
-                  imageNote={
-                    !hasMainPhoto
-                      ? "Add a main photo to get AI renderings"
-                      : isRendering && index < 3
-                        ? "AI rendering in progress..."
-                        : "Create this rendering in the workspace"
-                  }
+                  hasMainPhoto={hasMainPhoto}
+                  isStarting={startingRenderOf === concept.conceptId}
+                  onRender={() => onRender(concept.conceptId)}
                 />
               ))}
             </div>
@@ -284,6 +389,7 @@ export function RecommendationsStep({
         onSubmit={onGenerate}
         isSubmitting={isGenerating}
         creditBalance={creditBalance}
+        estimates={estimates}
         existing={concepts.map((c) => c.conceptId)}
       />
     </div>

@@ -25,6 +25,8 @@ import { cn } from "@/lib/utils";
 import {
   budgetOf,
   countWithin,
+  formatCompetitorCount,
+  formatTi,
   fitFactors,
   formatDrive,
   formatMiles,
@@ -89,7 +91,7 @@ export function ReportDocument({ workspace, concept, brand, watermark, only = nu
   const factors = fitFactors(concept.fit);
   const nearby = competitors.slice(0, 8);
   const nearbyCount = countWithin(market, MAP_RADIUS_MILES);
-  const strengths = concept.fit?.strengths ?? [];
+  const strengths = concept.fit?.strengths?.length ? concept.fit.strengths : (concept.fit?.reasons ?? []);
   const risks = [
     ...(concept.fit?.risks ?? []).map((text) => ({ text, kind: "Risk" })),
     ...(concept.fit?.weaknesses ?? []).map((text) => ({ text, kind: "Weakness" })),
@@ -176,7 +178,7 @@ export function ReportDocument({ workspace, concept, brand, watermark, only = nu
               label="Landlord TI Offset"
               amount={budget?.credits}
               sign="-"
-              note={lease.tiPsf ? `$${lease.tiPsf}/SF TI${lease.landlordWork ? " + landlord work" : ""}` : "No TI allowance set"}
+              note={lease.tiPsf !== null ? `${formatTi(lease)} TI${lease.landlordWork ? " + landlord work" : ""}` : "No TI allowance set"}
               tone="text-[#2563EB]"
               noteTone="text-[#16A34A]"
             />
@@ -228,7 +230,7 @@ export function ReportDocument({ workspace, concept, brand, watermark, only = nu
             <Highlight icon={<TrendingUp className="size-6" />} title="Nearby Competition">
               {nearbyCount === null
                 ? "The analysis returned no competition data."
-                : `${nearbyCount} similar ${nearbyCount === 1 ? "business" : "businesses"} found within ${MAP_RADIUS_MILES} mile of the property.`}
+                : `${formatCompetitorCount(nearbyCount, market?.competitorCountLimit)} similar ${nearbyCount === 1 ? "business" : "businesses"} found within ${MAP_RADIUS_MILES} mile of the property.`}
             </Highlight>
             <Highlight icon={<DollarSign className="size-6" />} title="Landlord Contribution">
               {budget?.credits
@@ -364,7 +366,7 @@ export function ReportDocument({ workspace, concept, brand, watermark, only = nu
               titleClass="text-[#2563EB]"
             >
               Similar businesses found:{" "}
-              {market.competitorCountsByRadius.map((row) => `${row.count} within ${row.miles} mi`).join(", ")}. Source:
+              {market.competitorCountsByRadius.map((row) => `${formatCompetitorCount(row.count, market.competitorCountLimit)} within ${row.miles} mi`).join(", ")}. Source:
               Google Places.
             </Callout>
           )}
@@ -787,7 +789,7 @@ function CapEx({ budget, workspace: { sqft, lease } }: { budget: Budget; workspa
               label: "Landlord Credits & Allowance",
               value: `${credits ? "-" : ""}${formatUsd(credits)}`,
               note: creditParts
-                ? `${formatUsd(creditParts.ti)} TI${lease.tiPsf ? ` ($${lease.tiPsf}/SF)` : ""} + ${formatUsd(creditParts.landlordWork)} landlord work`
+                ? `${formatUsd(creditParts.ti)} TI${lease.tiPsf !== null ? ` (${formatTi(lease)})` : ""} + ${formatUsd(creditParts.landlordWork)} landlord work`
                 : "From the lease terms",
             },
             {

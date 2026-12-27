@@ -79,3 +79,25 @@ export interface CreditPackage {
 export interface CheckoutSession {
   url: string;
 }
+
+/** Usual credits of one kind of AI work; the real charge follows the tokens it uses. */
+export interface CreditEstimate {
+  low: number;
+  high: number;
+  average: number;
+  /** Past runs behind the range; 0 for a default range. */
+  sampleSize: number;
+  /** Balance needed to start. */
+  required: number;
+}
+
+/** GET /ai/estimates */
+export interface CreditEstimates {
+  analysis: CreditEstimate;
+  /** One rendering of one concept. */
+  rendering: CreditEstimate;
+  /** One extra concept: fit score and cost. */
+  concept: CreditEstimate;
+  /** Concepts rendered automatically after an analysis with a main photo. */
+  autoRenderings: number;
+}

@@ -10,7 +10,6 @@ import {
   fetchAiRun,
   fetchAiRuns,
   fetchAnalysis,
-  fetchRenderings,
   requestConceptCost,
   requestRendering,
   requestSpacePlan,
@@ -18,12 +17,10 @@ import {
   statusFromBackend,
 } from "../api/project.api";
 import { toWorkspace } from "../api/workspace.mappers";
+import { useRenderings } from "./use-renderings";
 
 const ACTIVE = ["pending", "running"];
 const FINISHED = ["completed", "partial"];
-/** The backend renders the top three concepts by itself when a main photo exists. */
-const AUTO_RENDERED = 3;
-const RENDER_WAIT_MS = 5 * 60_000;
 
 /** Everything the project workspace shows, for the newest analysis or the version `openRunId`. */
 export function useProjectDetail(projectId: string, openRunId: string | null) {
@@ -69,14 +66,10 @@ export function useProjectDetail(projectId: string, openRunId: string | null) {
 
   const hasMainPhoto = !!analysis?.assets?.some((asset) => asset.kind === "main_photo");
   const [renderRunId, setRenderRunId] = useState<string | null>(null);
-  const renderingsQuery = useQuery({
-    queryKey: queryKeys.renderings(projectId),
-    queryFn: () => fetchRenderings(projectId),
-    refetchInterval: (query) => {
-      const done = query.state.data?.concepts.filter((item) => item.visualizations.length).length ?? 0;
-      const since = latestFinished?.completedAt ? Date.now() - Date.parse(latestFinished.completedAt) : Infinity;
-      return hasMainPhoto && done < AUTO_RENDERED && since < RENDER_WAIT_MS ? 5000 : false;
-    },
+  const renderingsQuery = useRenderings(projectId, {
+    enabled: !analysisQuery.isLoading && !runsQuery.isLoading,
+    completedAt: latestFinished?.completedAt,
+    hasMainPhoto,
   });
 
   // A rendering the user asked for: watch its run, then reload the gallery.
@@ -92,7 +85,7 @@ export function useProjectDetail(projectId: string, openRunId: string | null) {
     if (!renderRun || ACTIVE.includes(renderRun.status) || handledRender.current === renderRun.runId) return;
     handledRender.current = renderRun.runId;
     if (renderRun.status === "failed") {
-      toast.error(renderRun.errors?.[0]?.message || "The rendering could not be made.");
+      toast.error("The rendering could not be made. No credits were charged.");
     } else {
       toast.success("New AI rendering is ready.");
     }
@@ -147,6 +140,7 @@ export function useProjectDetail(projectId: string, openRunId: string | null) {
       requestRendering(projectId, conceptId, photos),
     onSuccess: (started) => {
       setRenderRunId(started.runId);
+      queryClient.invalidateQueries({ queryKey: queryKeys.renderings(projectId) });
       toast.success("Rendering started. It appears here when it is ready.");
     },
     onError: (error: Error) => toast.error(error.message || "Failed to start the rendering."),

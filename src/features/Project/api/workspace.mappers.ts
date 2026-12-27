@@ -113,6 +113,7 @@ export function marketOfRun(results: AnalysisRunResults | null | undefined): Mar
       .map(([key, count]) => ({ miles: parseFloat(key), count: asNumber(count) ?? 0 }))
       .filter((row) => Number.isFinite(row.miles))
       .sort((a, b) => a.miles - b.miles),
+    competitorCountLimit: asNumber(raw.competitor_count_limit),
     competitors: asList(raw.competitors)
       .map(asObject)
       .map((place, index) => {
@@ -165,6 +166,13 @@ export function competitorsOf(market: MarketDto | null): Competitor[] {
 /** The search covers three miles, so a wider ring has no count. */
 export const countWithin = (market: MarketDto | null, miles: number) =>
   market?.competitorCountsByRadius.find((row) => row.miles === miles)?.count ?? null;
+
+/** Google Places returns no more than this per search. */
+const DEFAULT_COUNT_LIMIT = 20;
+
+/** "7", or "20+" when the search returned as many businesses as it can. */
+export const formatCompetitorCount = (count: number, limit?: number | null) =>
+  count >= (limit ?? DEFAULT_COUNT_LIMIT) ? `${count}+` : String(count);
 
 export const formatMiles = (miles: number | null) => (miles === null ? "—" : `${miles.toFixed(2)} mi`);
 export const formatDrive = (seconds: number | null) =>
@@ -304,11 +312,14 @@ const RENT_SUFFIX: Record<string, string> = {
   per_year: "/yr",
 };
 
-/** "$45/SF" -> 45; "Turnkey" has no usable amount. */
+/** "$45/SF" -> 45, "0" -> 0; "Turnkey" has no usable amount. */
 export function tiPerSqft(value: unknown) {
-  const amount = Number(String(value ?? "").replace(/,/g, "").match(/\d+(?:\.\d+)?/)?.[0]);
-  return amount > 0 ? amount : null;
+  const amount = String(value ?? "").replace(/,/g, "").match(/\d+(?:\.\d+)?/)?.[0];
+  return amount === undefined ? null : Number(amount);
 }
+
+/** "$45/SF", "$0/SF" when the landlord offers none, null when it was not answered. */
+export const formatTi = ({ tiPsf }: Pick<LeaseFacts, "tiPsf">) => (tiPsf === null ? null : `$${tiPsf}/SF`);
 
 function annualRent(rent: number | null, unit: string | null | undefined, sqft: number | null) {
   if (rent === null) return null;
@@ -347,7 +358,7 @@ function conceptsOf(
 
   const concepts = ranked.map((item, index): WorkspaceConcept => {
     const later = known.get(item.concept_id);
-    const ownCost = results?.cost?.concept_id === item.concept_id ? results.cost : null;
+    const ownCost = results?.cost?.concept_id === item.concept_id ? results.cost : (item.cost ?? null);
     const plan = asObject(results?.space_plan);
     const ownPlan = plan.concept_id === item.concept_id ? plan : null;
     return {
@@ -383,6 +394,7 @@ function conceptsOf(
         : isLatest
           ? (later?.spacePlan ?? null)
           : null,
+      rendering: later?.rendering ?? null,
       visualizations: later?.visualizations ?? [],
     };
   });
@@ -461,7 +473,7 @@ export const propertySummary = ({ sqft, lease }: Workspace) =>
   [
     sqft && `${sqft.toLocaleString("en-US")} RSF`,
     lease.rentLabel && `Asking ${lease.rentLabel}${lease.leaseType ? ` ${lease.leaseType}` : ""}`,
-    lease.tiPsf && `TI $${lease.tiPsf}/SF`,
+    formatTi(lease) && `TI ${formatTi(lease)}`,
   ]
     .filter(Boolean)
     .join(" • ");
@@ -519,7 +531,7 @@ const FIT_FACTORS: Record<string, { label: string; note: string }> = {
   },
   competition: {
     label: "Competition Density",
-    note: "Number of similar businesses nearby against what the market can carry",
+    note: "Similar businesses within 3 miles, closer ones counting more, against what the market can carry",
   },
   physical_fit: {
     label: "Space Compatibility",
@@ -585,14 +597,14 @@ export function dataPoints(workspace: Workspace, concept: WorkspaceConcept | nul
     entered("Ceiling Height", ceiling ? `${ceiling} ft` : null, "Compared with the concept's minimum height"),
     entered("Electrical Service", electrical?.facts.find(([label]) => label === "Existing service")?.[1], "Not inspected by us"),
     entered("Asking Base Rent", lease.rentLabel, "Used for the financial fit factor"),
-    entered("Tenant Improvement Allowance", lease.tiPsf ? `$${lease.tiPsf}/SF` : null, "Taken off the build-out cost"),
+    entered("Tenant Improvement Allowance", formatTi(lease), "Taken off the build-out cost"),
     entered("Landlord Work Contribution", lease.landlordWork ? formatUsd(lease.landlordWork) : null, "Taken off the build-out cost"),
     official("Median Household Income", market?.tract.medianHouseholdIncome ? formatUsd(market.tract.medianHouseholdIncome) : null, census, "Census tract of the property, 5-year estimate"),
     official("Resident Population", market?.tract.totalPopulation?.toLocaleString("en-US") ?? null, census, "Census tract of the property, 5-year estimate"),
     official("Median Age", market?.tract.medianAge ? `${market.tract.medianAge} yrs` : null, census, "Census tract of the property, 5-year estimate"),
     official(
       "Similar Businesses Nearby",
-      widest ? `${widest.count} within ${widest.miles} mi` : null,
+      widest ? `${formatCompetitorCount(widest.count, market?.competitorCountLimit)} within ${widest.miles} mi` : null,
       "Google Places",
       "Business types that match the analyzed concepts",
     ),

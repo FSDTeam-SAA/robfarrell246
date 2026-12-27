@@ -11,6 +11,7 @@ import {
   RESPONSIBILITY,
   SPACE_CONDITIONS,
   SYSTEMS,
+  YES_NO_UNSURE,
 } from "../../api/analysis.options";
 import type { SystemAnswers, SystemKey } from "../../types/analysis.types";
 import type { StepProps } from "./step-props";
@@ -110,6 +111,22 @@ export function SpaceConditionStep({ form, update, systemTab, onSystemTab, onCom
                 value={form.zoning}
                 onChange={(v) => update({ zoning: v })}
                 placeholder="CS-MU-CO (Commercial Services)"
+              />
+            </Field>
+            <Field label="Existing Grease Trap (Optional)">
+              <SelectInput
+                value={form.greaseTrap}
+                onChange={(v) => update({ greaseTrap: v })}
+                options={YES_NO_UNSURE}
+                placeholder="Yes / No / Unsure"
+              />
+            </Field>
+            <Field label="Existing Kitchen Hood (Optional)">
+              <SelectInput
+                value={form.kitchenHood}
+                onChange={(v) => update({ kitchenHood: v })}
+                options={YES_NO_UNSURE}
+                placeholder="Yes / No / Unsure"
               />
             </Field>
           </div>

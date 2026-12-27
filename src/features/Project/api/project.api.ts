@@ -127,7 +127,7 @@ export function requestSpacePlan(propertyAnalysisId: string, conceptId: string) 
   return api.post<AiRunSummary>("/ai/space-plan", { propertyAnalysisId, concept_id: conceptId });
 }
 
-/** POST /ai/visualize – async job; one picture per photo. */
+/** POST /ai/visualize – async job; a few versions of one photo, or one picture for each of several. */
 export function requestRendering(
   propertyAnalysisId: string,
   conceptId: string,
