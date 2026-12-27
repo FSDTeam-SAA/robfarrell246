@@ -233,10 +233,19 @@ export interface AiConcept {
   cost?: AiCostEstimate | null;
 }
 
+/** A requested concept that is not recommended, and why. */
+export interface ConceptNote {
+  concept_id: string;
+  name: string;
+  reason: string;
+}
+
 /** How the ranking answered the owner's preferred categories. */
 export interface ConceptPreferences {
   requested: string[];
-  not_fitting: { concept_id: string; name: string; reason: string }[];
+  not_fitting: ConceptNote[];
+  /** Fit the space but are not among the recommended ones; absent in older runs. */
+  also_fit?: ConceptNote[];
 }
 
 export interface AiCostEstimate {
