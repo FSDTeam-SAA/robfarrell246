@@ -43,8 +43,8 @@ export function ShareDialog({ projectId, onClose }: { projectId: string; onClose
       <DialogContent className="max-w-[560px] rounded-[8px]">
         <h2 className="text-[20px] font-bold text-[#0F172A]">Share Brief</h2>
         <p className="mt-2 text-[14px] leading-snug text-[#475569]">
-          Anyone with the link can read the latest report for 30 days, without an account. Your email and landlord notes
-          are not shown.
+          Anyone with the link can read the latest report for 30 days, without an account. Your email, landlord
+          notes and AI instructions are not shown.
         </p>
 
         {create.data ? (

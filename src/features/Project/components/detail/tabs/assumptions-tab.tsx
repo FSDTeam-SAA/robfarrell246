@@ -1,66 +1,79 @@
-import { fitFactors, type Workspace, type WorkspaceConcept } from "../../../api/workspace.mappers";
-import { AnalysisCard, AnalysisCardHeader, HeaderTotal } from "../analysis-ui";
+"use client";
+
+import { useState } from "react";
+
+import {
+  dataPoints,
+  SOURCE_FILTERS,
+  type DataPoint,
+  type SourceFilter,
+  type Workspace,
+  type WorkspaceConcept,
+} from "../../../api/workspace.mappers";
+import { AnalysisCard, AnalysisCardHeader, DataGrid, HeaderTotal, SegmentedControl, StatusBadge, type BadgeTone } from "../analysis-ui";
+
+const sourceTones: Record<DataPoint["category"], BadgeTone> = {
+  "User Provided": "info",
+  "External APIs": "success",
+  "Modeled Assumptions": "warning",
+};
+const verificationTones: Record<DataPoint["category"], string> = {
+  "User Provided": "#2563EB",
+  "External APIs": "#16A34A",
+  "Modeled Assumptions": "#D97706",
+};
 
 export function AssumptionsTab({ workspace, concept }: { workspace: Workspace; concept: WorkspaceConcept }) {
-  const factors = fitFactors(concept.fit);
+  const [filter, setFilter] = useState<SourceFilter>("All Sources");
+  const points = dataPoints(workspace, concept);
+  const rows = filter === "All Sources" ? points : points.filter((point) => point.category === filter);
+
   return (
     <AnalysisCard>
       <AnalysisCardHeader
-        title="Structured Fit Score Multi-Factor Breakdown"
-        description={
-          factors.length
-            ? `${concept.name}, scored on ${factors.length} weighted spatial, financial, and trade-area factors.`
-            : `${concept.name} has no factor breakdown in this analysis.`
-        }
+        title="Assumptions & Data Sources"
+        description={`Every figure behind the ${concept.name} score, and where it comes from.`}
       >
-        <HeaderTotal label="Composite Score:" value={`${concept.fitScore ?? "—"} / 100`} tone="text-[#16A34A]" />
+        <HeaderTotal label="Fit Score:" value={`${concept.fitScore ?? "—"} / 100`} />
       </AnalysisCardHeader>
 
       <div className="flex flex-col gap-8 p-5">
-        {factors.length > 0 && (
-          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {factors.map((factor) => (
-              <li key={factor.key} className="flex flex-col gap-4 rounded-[8px] bg-[#F1F5F9] p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-[16px] font-bold text-[#0F172A]">
-                    {factor.label}
-                    {factor.weight !== null && ` (${factor.weight}% Weight)`}
-                  </h4>
-                  <span className="whitespace-nowrap text-[14px] font-semibold text-[#16A34A]">{factor.score}/100</span>
-                </div>
-                <div
-                  role="progressbar"
-                  aria-valuenow={factor.score}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={factor.label}
-                  className="h-4 w-full rounded-full bg-[#E2E8F0]"
-                >
-                  <div className="h-4 rounded-full bg-[#16A34A]" style={{ width: `${factor.score}%` }} />
-                </div>
-                <p className="text-[14px] text-[#475569]">{factor.note}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <div className="flex flex-col gap-3 rounded-[8px] bg-[#F1F5F9] p-5">
-          <h4 className="text-[20px] font-bold text-[#0F172A]">Transparent Algorithmic Scoring</h4>
-          <p className="text-[14px] leading-relaxed text-[#64748B]">
-            AI writes the explanations, but the score itself comes from fixed formulas over the property form, Census data
-            and nearby businesses. An answer left blank counts as 50 out of 100 in its factor.
-          </p>
-          {workspace.narrative.fit && concept.rank === 1 && (
-            <p className="text-[14px] leading-relaxed text-[#475569]">{workspace.narrative.fit}</p>
+        <SegmentedControl options={SOURCE_FILTERS} value={filter} onChange={setFilter} className="self-start" />
+        <DataGrid
+          head={["Data Point", "Value", "Source Type", "Verification", "Compliance Notes"]}
+          minWidth={960}
+          align={["left", "center", "center", "center", "left"]}
+        >
+          {rows.map((row) => (
+            <tr key={row.label}>
+              <td className="text-[#0F172A]">{row.label}</td>
+              <td className="text-center">{row.value}</td>
+              <td className="text-center">
+                <StatusBadge tone={sourceTones[row.category]}>{row.source}</StatusBadge>
+              </td>
+              <td>
+                <span className="mx-auto flex w-[130px] items-center gap-2.5">
+                  <span
+                    className="size-4 shrink-0 rounded-full border-[3px]"
+                    style={{ borderColor: verificationTones[row.category] }}
+                    aria-hidden="true"
+                  />
+                  <span className="font-medium" style={{ color: verificationTones[row.category] }}>
+                    {row.verification}
+                  </span>
+                </span>
+              </td>
+              <td className="text-[#64748B]">{row.note}</td>
+            </tr>
+          ))}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={5} className="text-center text-[#475569]">
+                This analysis used no data from this source.
+              </td>
+            </tr>
           )}
-          {!!concept.fit?.reasons?.length && (
-            <ul className="list-disc space-y-1 pl-5 text-[14px] text-[#475569]">
-              {concept.fit.reasons.map((reason) => (
-                <li key={reason}>{reason}</li>
-              ))}
-            </ul>
-          )}
-        </div>
+        </DataGrid>
       </div>
     </AnalysisCard>
   );

@@ -81,6 +81,16 @@ export function OverviewTab({ workspace, concept }: { workspace: Workspace; conc
           </div>
         </AnalysisCard>
 
+        {workspace.instructionsReply && (
+          <AnalysisCard>
+            <AnalysisCardHeader
+              title="Reply to Your Preferences & AI Instructions"
+              description="Only you see this. It is not part of the report or a shared link."
+            />
+            <p className="p-5 text-[14px] leading-relaxed text-[#475569]">{workspace.instructionsReply}</p>
+          </AnalysisCard>
+        )}
+
         <AnalysisCard>
           <AnalysisCardHeader title="Physical Infrastructure & MEP Feasibility Audit" />
           <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 2xl:grid-cols-3">

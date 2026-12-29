@@ -299,6 +299,7 @@ export interface Workspace {
   market: MarketDto | null;
   competitors: Competitor[];
   narrative: ReportNarrative;
+  instructionsReply: string | null;
   completedAt: string | null;
   partial: boolean;
   version: string | null;
@@ -459,6 +460,7 @@ export function toWorkspace({
     market,
     competitors: competitorsOf(market),
     narrative: narrativeOf(results?.report),
+    instructionsReply: results?.owner_notes_reply ?? null,
     completedAt,
     partial,
     version,
