@@ -268,6 +268,8 @@ export interface AnalysisRunResults {
   cost?: AiCostEstimate;
   space_plan?: Record<string, unknown>;
   report?: Record<string, string>;
+  /** Answer to the AI instructions; never part of a shared report. */
+  owner_notes_reply?: string | null;
 }
 
 export interface AiRunsResponse {
