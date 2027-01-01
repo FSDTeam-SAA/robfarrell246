@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/format";
 import { fetchSharedReport } from "../api/project.api";
 import { toWorkspace } from "../api/workspace.mappers";
 import { ConceptOpportunities } from "./concept-opportunities";
+import { ConceptComparison } from "./detail/concept-comparison";
 import { ReportPreviewTab } from "./detail/tabs/report-preview-tab";
 import { Notice } from "./project-detail-view";
 import { printReport } from "./report/print-report";
@@ -53,6 +54,11 @@ export function SharedReportView({ token }: { token: string }) {
         <p className="text-[14px] text-[#64748B]">Link works until {formatDate(data.expiresAt)}</p>
       </div>
       <ConceptOpportunities concepts={workspace.concepts} activeId={concept.conceptId} onSelect={setConceptId} />
+      {workspace.concepts.length > 1 && (
+        <div className="print:hidden">
+          <ConceptComparison workspace={workspace} />
+        </div>
+      )}
       <ReportPreviewTab workspace={workspace} concept={concept} onExport={() => printReport(workspace.name)} />
     </section>
   );

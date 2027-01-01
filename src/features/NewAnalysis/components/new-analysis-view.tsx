@@ -101,6 +101,7 @@ function AnalysisWizard() {
           concepts={w.concepts}
           preferences={w.preferences}
           onOpenWorkspace={openWorkspace}
+          onCompare={() => w.analysisId && router.push(`/Project/${w.analysisId}?tab=compare`)}
           onGenerate={w.generateConcept}
           isGenerating={w.isGeneratingConcept}
           creditBalance={w.creditBalance}

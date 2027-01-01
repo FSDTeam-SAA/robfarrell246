@@ -73,9 +73,7 @@ export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance, esti
     (s) => `${s.label.split(" /")[0]} (${utilityState(form.systems[s.key].condition)})`,
   ).join(", ");
   const rentUnit = labelOf(RENT_UNITS, form.rentUnit).replace(/\s*\(.*\)\s*/, "");
-  const ti = [form.tiAllowance && `${money(form.tiAllowance)}/SF`, form.landlordContribution && `${money(form.landlordContribution)} Work`]
-    .filter(Boolean)
-    .join(" + ");
+  const ti = form.tiAllowance && `${money(form.tiAllowance)}/SF`;
 
   return (
     <StepCard>
@@ -121,12 +119,6 @@ export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance, esti
               ],
               ["Utilities", utilities],
               ["Zoning", form.zoning],
-              [
-                "Kitchen",
-                [form.greaseTrap && `Grease trap (${form.greaseTrap.toLowerCase()})`, form.kitchenHood && `Hood (${form.kitchenHood.toLowerCase()})`]
-                  .filter(Boolean)
-                  .join(", "),
-              ],
             ]}
           />
           <ReviewPanel
@@ -143,7 +135,7 @@ export function ReviewStep({ form, onEdit, onRun, isRunning, creditBalance, esti
             rows={[
               ["Asking Rent", form.askingRent ? `${money(form.askingRent)} (${rentUnit})` : ""],
               ["TI Allowance", ti],
-              ["Target Tenants", form.preferredCategories.join(", ")],
+              ["Lease Term", form.leaseTerm],
             ]}
           />
         </div>

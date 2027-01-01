@@ -21,12 +21,13 @@ import type {
 } from "../types/project.types";
 
 /**
- * Turns the stored property, one analysis run and its renderings into what the nine workspace
+ * Turns the stored property, one analysis run and its renderings into what the workspace
  * tabs and the report show. Anything without a source stays null; nothing is estimated here.
  */
 
 export const ANALYSIS_TABS = [
   { id: "overview", label: "Overview" },
+  { id: "compare", label: "Compare Concepts" },
   { id: "ai-renderings", label: "AI Renderings" },
   { id: "market-demographics", label: "Market & Demographics" },
   { id: "competition-pois", label: "Competition & POIs" },

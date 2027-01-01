@@ -1,9 +1,9 @@
 "use client";
 
-import { CheckCircle2, XCircle } from "lucide-react";
+import { XCircle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { EXCLUDED_CATEGORIES, LEASE_TYPES, PREFERRED_CATEGORIES, RENT_UNITS } from "../../api/analysis.options";
+import { EXCLUDED_CATEGORIES, LEASE_TYPES, RENT_UNITS } from "../../api/analysis.options";
 import type { StepProps } from "./step-props";
 import {
   Divider,
@@ -26,7 +26,7 @@ export function LeaseTermsStep({ form, update }: StepProps) {
     <StepCard>
       <StepCardHeader
         title="Step 4 — Lease & Landlord Financial Terms"
-        description="Input baseline rent, tenant improvement allowances, and preferred tenant types."
+        description="Input baseline rent and tenant improvement allowances. The AI recommends the tenant categories."
       />
       <StepCardBody>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -46,13 +46,6 @@ export function LeaseTermsStep({ form, update }: StepProps) {
           </Field>
           <Field label="Tenant Improvement (TI) Allowance ($/SF)">
             <MoneyInput value={form.tiAllowance} onChange={(v) => update({ tiAllowance: v })} placeholder="45" />
-          </Field>
-          <Field label="Landlord Work Contribution ($ Lump Sum)">
-            <MoneyInput
-              value={form.landlordContribution}
-              onChange={(v) => update({ landlordContribution: v })}
-              placeholder="25000"
-            />
           </Field>
           <Field label="Property / Suite Name">
             <TextInput
@@ -75,32 +68,6 @@ export function LeaseTermsStep({ form, update }: StepProps) {
         </div>
 
         <Divider />
-
-        <div className="flex flex-col gap-4">
-          <p className="text-[16px] font-semibold text-[#0F172A]">Preferred Tenant Categories (Select Multiple)</p>
-          <div className="flex flex-wrap gap-4">
-            {PREFERRED_CATEGORIES.map((category) => {
-              const selected = form.preferredCategories.includes(category);
-              return (
-                <button
-                  key={category}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => update({ preferredCategories: toggle(form.preferredCategories, category) })}
-                  className={cn(
-                    "inline-flex items-center gap-2 rounded-[2px] px-8 py-3 text-[16px] font-medium transition",
-                    selected
-                      ? "bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
-                      : "bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]",
-                  )}
-                >
-                  {selected && <CheckCircle2 className="size-5" />}
-                  {category}
-                </button>
-              );
-            })}
-          </div>
-        </div>
 
         <div className="flex flex-col gap-4">
           <p className="text-[16px] font-semibold text-[#0F172A]">Categories to Avoid / Exclude</p>

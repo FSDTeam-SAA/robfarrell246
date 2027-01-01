@@ -13,6 +13,7 @@ import { Divider, StepCard, StepCardBody, StepCardHeader } from "../wizard-ui";
 const MB = 1024 * 1024;
 const MAX_PHOTO_MB = 20;
 const MAX_PLAN_MB = 25;
+const MAX_MAIN = 5;
 const MAX_ADDITIONAL = 10;
 const IMAGE_TYPES = ["image/jpeg", "image/png"];
 const PLAN_ACCEPT = ".pdf,.png,.jpg,.jpeg,.dwg,.dxf";
@@ -178,18 +179,11 @@ export function PhotosStep({ form, update }: StepProps) {
     update({ [key]: form[key].filter((a) => a.id !== id) });
   };
 
-  const setMain = (files: FileList) => {
-    const [first] = toAssets(files, isImage, MAX_PHOTO_MB);
-    if (!first) return;
-    form.mainPhotos.forEach(release);
-    update({ mainPhotos: [first] });
-  };
-
-  const addAdditional = (files: FileList) => {
-    const assets = [...form.additionalPhotos, ...toAssets(files, isImage, MAX_PHOTO_MB)];
-    if (assets.length > MAX_ADDITIONAL) toast.error(`Up to ${MAX_ADDITIONAL} additional photos can be added.`);
-    assets.slice(MAX_ADDITIONAL).forEach(release);
-    update({ additionalPhotos: assets.slice(0, MAX_ADDITIONAL) });
+  const addPhotos = (key: "mainPhotos" | "additionalPhotos", max: number, files: FileList) => {
+    const assets = [...form[key], ...toAssets(files, isImage, MAX_PHOTO_MB)];
+    if (assets.length > max) toast.error(`Up to ${max} photos can be added here.`);
+    assets.slice(max).forEach(release);
+    update({ [key]: assets.slice(0, max) });
   };
 
   const setPlan = (files: FileList) => {
@@ -211,11 +205,12 @@ export function PhotosStep({ form, update }: StepProps) {
         <StepCardBody>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="flex flex-col gap-4">
-              <p className="text-[16px] font-semibold text-[#0F172A]">Property Upload main photo (JPG, PNG)</p>
+              <p className="text-[16px] font-semibold text-[#0F172A]">Upload Property Photos (JPG, PNG)</p>
               <DropZone
-                onFiles={setMain}
+                onFiles={(files) => addPhotos("mainPhotos", MAX_MAIN, files)}
+                multiple
                 accept="image/jpeg,image/png"
-                hint={`Supports high-res JPG, PNG up to ${MAX_PHOTO_MB}MB each`}
+                hint={`Up to ${MAX_MAIN} photos, ${MAX_PHOTO_MB}MB each. The first one is used for the AI renderings.`}
                 className="min-h-[270px]"
               />
               <Thumbnails
@@ -227,10 +222,10 @@ export function PhotosStep({ form, update }: StepProps) {
             <div className="flex flex-col gap-4">
               <p className="text-[16px] font-semibold text-[#0F172A]">Upload Additional Photos (Optional)</p>
               <DropZone
-                onFiles={addAdditional}
+                onFiles={(files) => addPhotos("additionalPhotos", MAX_ADDITIONAL, files)}
                 multiple
                 accept="image/jpeg,image/png"
-                hint={`Supports high-res JPG, PNG up to ${MAX_PHOTO_MB}MB each`}
+                hint={`Up to ${MAX_ADDITIONAL} photos, JPG or PNG, ${MAX_PHOTO_MB}MB each`}
                 className="min-h-[270px]"
               />
               <Thumbnails

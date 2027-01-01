@@ -12,7 +12,7 @@ import { formatCreditRange } from "@/lib/format";
 import { CONCEPT_CATALOG } from "../../api/analysis.options";
 import { parseAddress } from "../../api/analysis.api";
 import type { AnalysisFormData, ConceptCardData } from "../../types/analysis.types";
-import { PrimaryButton, SelectInput, StepCard } from "../wizard-ui";
+import { PrimaryButton, SecondaryButton, SelectInput, StepCard } from "../wizard-ui";
 
 /** What stands in for the picture: being made, failed and why, or not made yet. */
 function RenderingPlaceholder({
@@ -296,6 +296,7 @@ interface RecommendationsStepProps {
   concepts: ConceptCardData[];
   preferences: ConceptPreferences | null;
   onOpenWorkspace: (conceptId: string) => void;
+  onCompare: () => void;
   onGenerate: (conceptId: string) => Promise<unknown>;
   isGenerating: boolean;
   creditBalance: number;
@@ -310,6 +311,7 @@ export function RecommendationsStep({
   concepts,
   preferences,
   onOpenWorkspace,
+  onCompare,
   onGenerate,
   isGenerating,
   creditBalance,
@@ -339,6 +341,9 @@ export function RecommendationsStep({
                 {Number.isFinite(sqft) && sqft > 0 ? ` (${sqft.toLocaleString("en-US")} SF)` : ""}.
               </p>
             </div>
+            {concepts.length > 1 && (
+              <SecondaryButton onClick={onCompare}>Compare Side by Side</SecondaryButton>
+            )}
             <PrimaryButton
               onClick={() => setModalOpen(true)}
               icon={null}

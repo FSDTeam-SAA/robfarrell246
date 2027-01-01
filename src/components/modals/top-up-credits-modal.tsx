@@ -29,7 +29,7 @@ export default function TopUpCreditsModal({ isOpen, onClose }: TopUpCreditsModal
 
   const packages = (plansQuery.data ?? [])
     .slice()
-    .sort((a, b) => a.creditVolume - b.creditVolume)
+    .sort((a, b) => a.discountedPrice - b.discountedPrice || a.creditVolume - b.creditVolume)
     .map(planToPackage);
   const selected =
     packages.find((pack) => pack.id === selectedId) ?? packages[Math.min(1, packages.length - 1)] ?? null;
@@ -82,7 +82,7 @@ export default function TopUpCreditsModal({ isOpen, onClose }: TopUpCreditsModal
       ) : packages.length === 0 ? (
         <p className="py-10 text-center text-[14px] text-[#475569]">No credit packages are available right now.</p>
       ) : (
-        <div role="radiogroup" aria-label="Credit packages" className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div role="radiogroup" aria-label="Credit packages" className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
           {packages.map((pack) => (
             <PackageCard
               key={pack.id}
@@ -188,11 +188,11 @@ function PackageCard({
       aria-checked={isSelected}
       onClick={onSelect}
       className={cn(
-        "flex cursor-pointer flex-col items-start gap-4 rounded-[8px] p-4 text-left ring-inset transition",
+        "flex min-w-0 cursor-pointer flex-col items-start gap-4 rounded-[8px] p-4 text-left ring-inset transition",
         isSelected ? "bg-[#EFF6FF] ring-2 ring-[#2563EB]" : "bg-[#F8FAFC] ring-1 ring-[#94A3B8] hover:ring-[#64748B]",
       )}
     >
-      <span className="rounded-[4px] bg-[#DBEAFE] px-2 py-1 text-[14px] font-semibold leading-[1.22] text-[#2563EB]">
+      <span className="max-w-full truncate rounded-[4px] bg-[#DBEAFE] px-2 py-1 text-[14px] font-semibold leading-[1.22] text-[#2563EB]">
         {pack.badge}
       </span>
       <span className="flex items-center gap-2 text-[16px] font-bold leading-[1.22] text-[#F59E0B]">

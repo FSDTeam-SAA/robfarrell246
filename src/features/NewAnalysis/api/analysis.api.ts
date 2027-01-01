@@ -44,8 +44,6 @@ export function createEmptyForm(): AnalysisFormData {
     parking: "",
     signage: "",
     zoning: "",
-    greaseTrap: "",
-    kitchenHood: "",
     systems: {
       plumbing: emptySystem(),
       hvac: emptySystem(),
@@ -60,9 +58,7 @@ export function createEmptyForm(): AnalysisFormData {
     leaseType: "",
     rentUnit: "per_sf_year",
     tiAllowance: "",
-    landlordContribution: "",
     leaseTerm: "",
-    preferredCategories: [],
     excludedCategories: [],
     landlordNotes: "",
     openingTimeline: "",
@@ -147,12 +143,13 @@ export function toAnalysisPayload(
     },
     space_condition: {
       current_condition: orUndefined(form.currentCondition),
-      ceiling_height_ft: toNumber(form.ceilingHeight),
+      ceiling_height_ft: toNumber(form.ceilingHeight) ?? null,
       parking_availability: orUndefined(form.parking),
-      signage_availability: orUndefined(form.signage),
+      signage_availability: orUndefined(form.signage) ?? null,
       zoning_permitted_use: orUndefined(form.zoning),
-      existing_grease_trap: orUndefined(form.greaseTrap),
-      existing_kitchen_hood: orUndefined(form.kitchenHood),
+      // No longer asked. Cleared, so an older draft does not keep an answer nobody can see.
+      existing_grease_trap: null,
+      existing_kitchen_hood: null,
     },
     systems: {
       plumbing: {
@@ -195,10 +192,11 @@ export function toAnalysisPayload(
       rent_calculation_unit: form.rentUnit || null,
       lease_type: orUndefined(form.leaseType) ?? null,
       tenant_improvement_level: orUndefined(form.tiAllowance) ?? null,
-      landlord_work_contribution: toNumber(form.landlordContribution) ?? null,
+      // No longer asked, cleared like the two above. The AI picks the tenant categories.
+      landlord_work_contribution: null,
       rentable_square_footage: sqft ?? null,
       desired_lease_term: orUndefined(form.leaseTerm) ?? null,
-      preferred_categories: form.preferredCategories,
+      preferred_categories: [],
       excluded_categories: form.excludedCategories,
       landlord_notes: orUndefined(form.landlordNotes) ?? null,
     },
@@ -259,8 +257,6 @@ export function fromAnalysisDto(dto: PropertyAnalysisDto): AnalysisFormData {
     parking: str(space.parking_availability),
     signage: str(space.signage_availability),
     zoning: str(space.zoning_permitted_use),
-    greaseTrap: str(space.existing_grease_trap),
-    kitchenHood: str(space.existing_kitchen_hood),
     systems: {
       plumbing,
       hvac,
@@ -272,9 +268,7 @@ export function fromAnalysisDto(dto: PropertyAnalysisDto): AnalysisFormData {
     leaseType: str(lease.lease_type),
     rentUnit: str(lease.rent_calculation_unit) || form.rentUnit,
     tiAllowance: str(lease.tenant_improvement_level),
-    landlordContribution: str(lease.landlord_work_contribution),
     leaseTerm: str(lease.desired_lease_term),
-    preferredCategories: lease.preferred_categories ?? [],
     excludedCategories: lease.excluded_categories ?? [],
     landlordNotes: str(lease.landlord_notes),
     openingTimeline: str(prefs.opening_timeline),
@@ -464,7 +458,7 @@ export function conceptCardsFromResults(
 
 // ─── Review helpers ───
 
-/** Share of the key wizard inputs that are filled in (Review "Information Complete"). */
+/** Share of the key wizard inputs that are filled in (Review "Information Complete"); optional ones do not count. */
 export function completeness(form: AnalysisFormData) {
   const checks = [
     form.address,
@@ -473,17 +467,12 @@ export function completeness(form: AnalysisFormData) {
     form.spaceType,
     form.previousUse,
     form.currentCondition,
-    form.ceilingHeight,
-    form.parking,
-    form.signage,
-    form.zoning,
     ...SYSTEMS.map((s) => form.systems[s.key].condition),
     form.mainPhotos.length ? "y" : "",
     form.askingRent,
     form.leaseType,
     form.tiAllowance,
     form.leaseTerm,
-    form.preferredCategories.length ? "y" : "",
     form.openingTimeline,
     form.tenantQuality,
     form.businessCategories,
