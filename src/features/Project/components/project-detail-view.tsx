@@ -10,6 +10,7 @@ import { ConceptOpportunities } from "./concept-opportunities";
 import { AnalysisHeader } from "./detail/analysis-header";
 import { AnalysisTabs } from "./detail/analysis-tabs";
 import type { BadgeTone } from "./detail/analysis-ui";
+import { ConceptComparison } from "./detail/concept-comparison";
 import { ShareDialog } from "./detail/share-dialog";
 import { AiRenderingsTab } from "./detail/tabs/ai-renderings-tab";
 import { AssumptionsTab } from "./detail/tabs/assumptions-tab";
@@ -154,6 +155,15 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
         />
       ) : !concept ? (
         <Notice>This section fills in when an analysis is ready.</Notice>
+      ) : activeTab === "compare" ? (
+        <ConceptComparison
+          workspace={workspace}
+          onOpen={(conceptId) => setParams({ concept: conceptId, tab: null })}
+          onRender={(conceptId) =>
+            void actions.render(conceptId, workspace.photos.slice(0, 1)).catch(() => undefined)
+          }
+          isRendering={actions.isRendering}
+        />
       ) : activeTab === "ai-renderings" ? (
         <AiRenderingsTab
           key={concept.conceptId}

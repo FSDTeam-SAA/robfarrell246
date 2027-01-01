@@ -43,12 +43,10 @@ export interface AnalysisFormData {
   parking: string;
   signage: string;
   zoning: string;
-  /** Yes, No or Unsure; empty when not answered. */
-  greaseTrap: string;
-  kitchenHood: string;
   systems: Record<SystemKey, SystemAnswers>;
 
   // Step 3 — Photos & Floor Plan
+  /** The first one is the source of the AI renderings. */
   mainPhotos: UploadedAsset[];
   additionalPhotos: UploadedAsset[];
   floorPlans: UploadedAsset[];
@@ -58,9 +56,7 @@ export interface AnalysisFormData {
   leaseType: string;
   rentUnit: string;
   tiAllowance: string;
-  landlordContribution: string;
   leaseTerm: string;
-  preferredCategories: string[];
   excludedCategories: string[];
   landlordNotes: string;
 

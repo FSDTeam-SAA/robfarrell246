@@ -11,7 +11,6 @@ import {
   RESPONSIBILITY,
   SPACE_CONDITIONS,
   SYSTEMS,
-  YES_NO_UNSURE,
 } from "../../api/analysis.options";
 import type { SystemAnswers, SystemKey } from "../../types/analysis.types";
 import type { StepProps } from "./step-props";
@@ -84,7 +83,7 @@ export function SpaceConditionStep({ form, update, systemTab, onSystemTab, onCom
                 placeholder="Down to Studs/Vanilla Box /Turnkey/As-Is /Other"
               />
             </Field>
-            <Field label="Ceiling Height (Clear Ft)">
+            <Field label="Ceiling Height in Clear Ft (Optional)">
               <TextInput
                 value={form.ceilingHeight}
                 onChange={(v) => update({ ceilingHeight: v.replace(/[^0-9.]/g, "") })}
@@ -99,7 +98,7 @@ export function SpaceConditionStep({ form, update, systemTab, onSystemTab, onCom
                 placeholder="24 Dedicated + Street"
               />
             </Field>
-            <Field label="Signage Availability">
+            <Field label="Signage Availability (Optional)">
               <TextInput
                 value={form.signage}
                 onChange={(v) => update({ signage: v })}
@@ -111,22 +110,6 @@ export function SpaceConditionStep({ form, update, systemTab, onSystemTab, onCom
                 value={form.zoning}
                 onChange={(v) => update({ zoning: v })}
                 placeholder="CS-MU-CO (Commercial Services)"
-              />
-            </Field>
-            <Field label="Existing Grease Trap (Optional)">
-              <SelectInput
-                value={form.greaseTrap}
-                onChange={(v) => update({ greaseTrap: v })}
-                options={YES_NO_UNSURE}
-                placeholder="Yes / No / Unsure"
-              />
-            </Field>
-            <Field label="Existing Kitchen Hood (Optional)">
-              <SelectInput
-                value={form.kitchenHood}
-                onChange={(v) => update({ kitchenHood: v })}
-                options={YES_NO_UNSURE}
-                placeholder="Yes / No / Unsure"
               />
             </Field>
           </div>
