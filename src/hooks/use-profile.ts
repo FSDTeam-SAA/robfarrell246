@@ -23,7 +23,7 @@ export function useProfile() {
   });
 }
 
-/** Name, email and picture for the page chrome; empty until hydrated. */
+/** Name, email, picture and role for the page chrome; empty until hydrated. */
 export function useAccount() {
   const { data: profile } = useProfile();
   const { data: session } = useSession();
@@ -31,6 +31,7 @@ export function useAccount() {
   return {
     name: profile?.name || session?.user?.name || undefined,
     email: session?.user?.email || undefined,
+    role: profile?.role ?? session?.user?.role,
     image: profile?.profileImage || session?.user?.image || undefined,
   };
 }

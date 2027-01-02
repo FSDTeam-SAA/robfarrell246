@@ -8,9 +8,10 @@ import { ArrowRight, X } from "lucide-react";
 import LogoutModal from "@/components/modals/logout-modal";
 import { AssetIcon, MaskIcon } from "@/components/shared/asset-icon";
 import { useLogout } from "@/features/Auth/hooks/use-logout";
-import { useCreditAllowance } from "@/hooks/use-profile";
+import { useAccount, useCreditAllowance } from "@/hooks/use-profile";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/store/ui.store";
+import { ROLE_LABELS } from "@/types/user.types";
 
 const SECTIONS = [
   {
@@ -61,6 +62,7 @@ export function Sidebar() {
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const { isMobileSidebarOpen, setMobileSidebarOpen } = useUIStore();
   const { creditBalance, creditAllowance } = useCreditAllowance();
+  const { role } = useAccount();
   const { logout } = useLogout();
   const close = () => setMobileSidebarOpen(false);
 
@@ -164,7 +166,7 @@ export function Sidebar() {
             Manage Subscription
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
-          <p className="text-[14px] font-medium text-[#F59E0B]">LANDLORD / BROKER</p>
+          <p className="min-h-[21px] text-[14px] font-medium text-[#F59E0B]">{role && ROLE_LABELS[role]}</p>
         </div>
       </div>
     </div>

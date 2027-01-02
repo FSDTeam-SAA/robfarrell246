@@ -26,17 +26,22 @@ export function FitScoreTab({ workspace, concept }: { workspace: Workspace; conc
                     {factor.label}
                     {factor.weight !== null && ` (${factor.weight}% Weight)`}
                   </h4>
-                  <span className="whitespace-nowrap text-[14px] font-semibold text-[#16A34A]">{factor.score}/100</span>
+                  <span
+                    className={`whitespace-nowrap text-[14px] font-semibold ${factor.score === null ? "text-[#64748B]" : "text-[#16A34A]"}`}
+                  >
+                    {factor.score === null ? "Not available" : `${factor.score}/100`}
+                  </span>
                 </div>
                 <div
                   role="progressbar"
-                  aria-valuenow={factor.score}
+                  aria-valuenow={factor.score ?? undefined}
+                  aria-valuetext={factor.score === null ? "Not available" : undefined}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-label={factor.label}
                   className="h-4 w-full rounded-full bg-[#E2E8F0]"
                 >
-                  <div className="h-4 rounded-full bg-[#16A34A]" style={{ width: `${factor.score}%` }} />
+                  <div className="h-4 rounded-full bg-[#16A34A]" style={{ width: `${factor.score ?? 0}%` }} />
                 </div>
                 <p className="text-[14px] text-[#475569]">{factor.note}</p>
               </li>

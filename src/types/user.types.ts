@@ -1,5 +1,11 @@
 import type { BackendRole } from "./api.types";
 
+/** How an account type is named on screen, the same as on the sign-up page. */
+export const ROLE_LABELS: Partial<Record<BackendRole, string>> = {
+  LANDLORD: "LANDLORD / BROKER",
+  TENANT: "TENANT / BUSINESS OWNER",
+};
+
 export interface UserAddress {
   country?: string;
   cityState?: string;

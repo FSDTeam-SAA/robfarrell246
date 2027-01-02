@@ -25,6 +25,7 @@ export function RenderingStudioDialog({
   onStart: (conceptId: string, photos: Workspace["photos"]) => void;
 }) {
   const [concept, setConcept] = useState(conceptId);
+  const busy = isBusy || concepts.some((item) => item.conceptId === concept && item.rendering?.status === "running");
   const [chosen, setChosen] = useState<string[]>(photos[0] ? [photos[0].id] : []);
 
   return (
@@ -87,7 +88,7 @@ export function RenderingStudioDialog({
           <ActionButton onClick={onClose}>Cancel</ActionButton>
           <ActionButton
             tone="primary"
-            disabled={isBusy || !chosen.length}
+            disabled={busy || !chosen.length}
             onClick={() =>
               onStart(
                 concept,
@@ -95,8 +96,8 @@ export function RenderingStudioDialog({
               )
             }
           >
-            {isBusy ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />}
-            {isBusy ? "Rendering..." : `Render ${chosen.length} ${chosen.length === 1 ? "Photo" : "Photos"}`}
+            {busy ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />}
+            {busy ? "Rendering..." : `Render ${chosen.length} ${chosen.length === 1 ? "Photo" : "Photos"}`}
           </ActionButton>
         </div>
       </DialogContent>

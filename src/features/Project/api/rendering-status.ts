@@ -26,5 +26,24 @@ export function withAwaitedRenderings(
   };
 }
 
+/** Marks a concept as running the moment its rendering is accepted, so polling starts even if the next read fails. */
+export function withStartedRendering(
+  dto: RenderingsDto | undefined,
+  conceptId: string,
+  runId: string,
+  now = Date.now(),
+): RenderingsDto | undefined {
+  return (
+    dto && {
+      ...dto,
+      concepts: dto.concepts.map((concept) =>
+        concept.conceptId === conceptId
+          ? { ...concept, rendering: { runId, status: "running", reason: null, requestedAt: new Date(now).toISOString() } }
+          : concept,
+      ),
+    }
+  );
+}
+
 export const hasRunningRendering = (dto?: RenderingsDto) =>
   !!dto?.concepts.some((concept) => concept.rendering?.status === "running");

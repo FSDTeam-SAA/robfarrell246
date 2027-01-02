@@ -4,6 +4,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
+import { GenerateConceptModal } from "@/features/NewAnalysis/components/generate-concept-modal";
+import { useCreditEstimates } from "@/hooks/use-credit-estimates";
+import { useCreditBalance } from "@/hooks/use-profile";
 import { ANALYSIS_TABS, type AnalysisTabId } from "../api/workspace.mappers";
 import { useProjectDetail } from "../hooks/use-project-detail";
 import { ConceptOpportunities } from "./concept-opportunities";
@@ -49,6 +52,9 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
   const { workspace, actions, isRunning, isLatest } = project;
   const [sharing, setSharing] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const { creditBalance } = useCreditBalance();
+  const estimates = useCreditEstimates();
 
   // "Download Report" may be pressed on any tab: open the report first, then print it.
   useEffect(() => {
@@ -143,6 +149,8 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
           concepts={workspace.concepts}
           activeId={concept.conceptId}
           onSelect={selectConcept}
+          // Added concepts belong to the newest analysis, so not while another is open or being made.
+          onGenerate={isLatest && !isRerunning ? () => setGenerating(true) : undefined}
         />
       )}
       <AnalysisTabs activeTab={activeTab} onChange={openTab} />
@@ -193,6 +201,18 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
         <OverviewTab workspace={workspace} concept={concept} />
       )}
 
+      <GenerateConceptModal
+        open={generating}
+        onClose={() => setGenerating(false)}
+        onSubmit={async (conceptId) => {
+          await actions.generateConcept(conceptId);
+          selectConcept(conceptId);
+        }}
+        isSubmitting={actions.isGeneratingConcept}
+        creditBalance={creditBalance}
+        estimates={estimates}
+        existing={workspace.concepts.map((item) => item.conceptId)}
+      />
       {sharing && <ShareDialog projectId={projectId} onClose={() => setSharing(false)} />}
     </section>
   );

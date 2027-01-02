@@ -601,7 +601,7 @@ export function ReportDocument({ workspace, concept, brand, watermark, only = nu
               </li>
               {factors.length > 0 && (
                 <li>
-                  <b>Fit score:</b> {factors.map((factor) => `${factor.label} ${factor.score}`).join(", ")}
+                  <b>Fit score:</b> {factors.map((factor) => `${factor.label} ${factor.score ?? "not available"}`).join(", ")}
                 </li>
               )}
             </ul>

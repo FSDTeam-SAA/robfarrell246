@@ -175,6 +175,15 @@ export interface FitScoreResult {
   reasons?: string[];
 }
 
+/** A fit score as `/renderings` sends it: the factors are a list, not an object. */
+export interface RenderingFit {
+  subscores?: { key: string; score: number | null; weight: number | null }[];
+  strengths?: string[];
+  weaknesses?: string[];
+  risks?: string[];
+  reasons?: string[];
+}
+
 /** The newest rendering request of a concept; null when none was made. */
 export interface RenderingState {
   runId: string | null;
@@ -190,7 +199,7 @@ export interface RenderingConcept {
   name: string | null;
   rationale: string | null;
   fitScore: number | null;
-  fit: FitScoreResult | null;
+  fit: RenderingFit | null;
   cost: {
     lowUsd: number | null;
     highUsd: number | null;

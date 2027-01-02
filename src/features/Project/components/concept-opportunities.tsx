@@ -3,15 +3,19 @@ import { Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isOutOfScoreOrder, ORDER_NOTE } from "../api/concept-order";
 import type { WorkspaceConcept } from "../api/workspace.mappers";
+import { ActionButton } from "./detail/analysis-ui";
 
 export function ConceptOpportunities({
   concepts,
   activeId,
   onSelect,
+  onGenerate,
 }: {
   concepts: WorkspaceConcept[];
   activeId: string;
   onSelect: (conceptId: string) => void;
+  /** Opens "Generate Another Concept"; left out where no concept can be added. */
+  onGenerate?: () => void;
 }) {
   const active = concepts.find((concept) => concept.conceptId === activeId);
   return (
@@ -21,7 +25,14 @@ export function ConceptOpportunities({
           <Sparkles className="size-6" aria-hidden="true" />
           AI Evaluated Tenant Opportunities ({concepts.length} {concepts.length === 1 ? "Concept" : "Concepts"} Ranked)
         </h3>
-        {active && <p className="text-[14px] font-medium text-[#2563EB]">Active: Concept #{active.rank}</p>}
+        <div className="flex flex-wrap items-center gap-4">
+          {active && <p className="text-[14px] font-medium text-[#2563EB]">Active: Concept #{active.rank}</p>}
+          {onGenerate && (
+            <ActionButton tone="primary" onClick={onGenerate}>
+              <Sparkles className="size-5" aria-hidden="true" /> Generate Another Concept
+            </ActionButton>
+          )}
+        </div>
       </div>
 
       {isOutOfScoreOrder(concepts.map((concept) => concept.fitScore)) && (
