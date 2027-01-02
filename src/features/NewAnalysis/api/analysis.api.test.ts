@@ -1,7 +1,45 @@
-import { completeness, createEmptyForm, fromAnalysisDto, toAnalysisPayload } from "./analysis.api";
+import type { RenderingsDto } from "@/features/Project/types/project.types";
+import { api } from "@/lib/api-client";
+import { addedConceptCards, completeness, createEmptyForm, fromAnalysisDto, generateConcept, toAnalysisPayload } from "./analysis.api";
 
 jest.mock("@/lib/api-client", () => ({ api: {} }));
 jest.mock("@/features/Project/api/project.api", () => ({}));
+
+describe("added concepts", () => {
+  it("come back from the stored list after a refresh, without the top ones", () => {
+    const concept = (conceptId: string, fitScore: number | null) => ({
+      conceptId,
+      name: null,
+      fitScore,
+      rationale: "Busy street",
+      fit: { subscores: [{ key: "physical_fit", score: 77, weight: 0.2 }], risks: ["High rent"] },
+      cost: { lowUsd: 1000, highUsd: 2000, baseLowUsd: null, baseHighUsd: null, creditsUsd: null, conditionMultiplier: null, drivers: [] },
+      visualizations: [],
+    });
+    const renderings = { concepts: [concept("gym", 80), concept("coffee_shop", 77), concept("old", null)] } as unknown as RenderingsDto;
+    const cards = addedConceptCards(renderings, ["gym"], createEmptyForm());
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({
+      conceptId: "coffee_shop",
+      name: "Coffee Shop",
+      fitScore: 77,
+      spaceCompatibility: "77% Physical Fit",
+      risk: "High rent",
+    });
+    expect(JSON.stringify(cards)).not.toContain("NaN");
+  });
+
+  it("need a score, but not a cost", async () => {
+    const post = jest.fn(async (path: string) => {
+      if (path === "/ai/cost/estimate") throw new Error("down");
+      return { status: "completed", results: { overall_score: 70 } as object | null };
+    });
+    Object.assign(api, { post });
+    await expect(generateConcept("p1", "gym")).resolves.toEqual({ fit: { overall_score: 70 }, cost: null });
+    post.mockResolvedValue({ status: "failed", results: null });
+    await expect(generateConcept("p1", "gym")).rejects.toThrow("could not be scored");
+  });
+});
 
 describe("wizard form", () => {
   it("clears the answers that are no longer asked when an older draft is saved", () => {

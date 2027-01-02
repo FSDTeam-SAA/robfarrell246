@@ -17,6 +17,7 @@ import type {
   PropertyAnalysisDto,
   PropertyAssetDto,
   RenderingConcept,
+  RenderingFit,
   RenderingsDto,
 } from "../types/project.types";
 
@@ -81,8 +82,12 @@ export const conceptCategory = (conceptId: string) =>
 const conceptLabel = (conceptId: string) =>
   CONCEPT_CATALOG.find((option) => option.value === conceptId)?.label ?? titleCase(conceptId);
 
-export interface WorkspaceConcept extends Omit<RenderingConcept, "name"> {
+/** The factors of a fit score: what the analysis itself stores. */
+export type ConceptFit = Omit<FitScoreResult, "overall_score">;
+
+export interface WorkspaceConcept extends Omit<RenderingConcept, "name" | "fit"> {
   name: string;
+  fit: ConceptFit | null;
   category: string;
 }
 
@@ -373,7 +378,7 @@ function conceptsOf(
       fit:
         item.fit ??
         (results?.fit_score?.concept_id === item.concept_id ? results.fit_score : null) ??
-        (isLatest ? (later?.fit ?? null) : null),
+        (isLatest ? toConceptFit(later?.fit) : null),
       cost: ownCost
         ? {
             lowUsd: ownCost.low_usd,
@@ -408,6 +413,7 @@ function conceptsOf(
     .filter((concept) => !listed.has(concept.conceptId))
     .map((concept, index) => ({
       ...concept,
+      fit: toConceptFit(concept.fit),
       rank: concepts.length + index + 1,
       name: concept.name || conceptLabel(concept.conceptId),
       category: conceptCategory(concept.conceptId),
@@ -522,7 +528,8 @@ export interface FitFactor {
   key: string;
   label: string;
   weight: number | null;
-  score: number;
+  /** Null when this factor has no usable score. */
+  score: number | null;
   note: string;
 }
 
@@ -550,12 +557,22 @@ const FIT_FACTORS: Record<string, { label: string; note: string }> = {
   },
 };
 
-export function fitFactors(fit: FitScoreResult | null | undefined): FitFactor[] {
-  return Object.entries(fit?.subscores ?? {}).map(([key, score]) => ({
+/** Turns the factor list of `/renderings` into the named keys an analysis uses; named keys pass through. */
+export function toConceptFit(fit: RenderingFit | ConceptFit | null | undefined): ConceptFit | null {
+  if (!fit) return null;
+  const { subscores } = fit;
+  if (!Array.isArray(subscores)) return fit as ConceptFit;
+  const named = (field: "score" | "weight") =>
+    Object.fromEntries(subscores.filter((item) => item?.key).map((item) => [item.key, item[field]])) as Record<string, number>;
+  return { ...fit, subscores: named("score"), normalized_weights: named("weight") };
+}
+
+export function fitFactors(fit: ConceptFit | null | undefined): FitFactor[] {
+  return Object.entries(toConceptFit(fit)?.subscores ?? {}).map(([key, score]) => ({
     key,
     label: FIT_FACTORS[key]?.label ?? titleCase(key),
     weight: isFiniteNumber(fit?.normalized_weights?.[key]) ? Math.round(fit.normalized_weights[key] * 100) : null,
-    score: Math.round(score),
+    score: isFiniteNumber(score) ? Math.round(score) : null,
     note: FIT_FACTORS[key]?.note ?? "",
   }));
 }

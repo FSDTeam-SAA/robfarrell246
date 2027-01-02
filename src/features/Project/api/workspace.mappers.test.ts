@@ -90,6 +90,33 @@ describe("toWorkspace", () => {
     expect(ids(false)).toEqual(["fast_casual_restaurant", "fitness_studio"]);
   });
 
+  describe("fit factors of a concept added later", () => {
+    const LABELS = ["Demographic Fit", "Competition Density", "Space Compatibility", "Financial Feasibility", "Access & Visibility"];
+    const scores = { demographic_match: 100, competition: 47, physical_fit: 77, financial_fit: 100, access_visibility: 50 };
+    // As GET /renderings sends it, and as an analysis stores it.
+    const asList = Object.entries(scores).map(([key, score]) => ({ key, score, weight: 0.2 }));
+    const factorsOf = (subscores: unknown) => {
+      const renderings = {
+        concepts: [{ conceptId: "coffee_shop", name: null, fitScore: 77, rationale: "Busy street", fit: { subscores }, cost: null, spacePlan: null, visualizations: [] }],
+      } as unknown as WorkspaceInput["renderings"];
+      const concept = toWorkspace({ analysis, results, renderings }).concepts.at(-1)!;
+      expect(concept).toMatchObject({ conceptId: "coffee_shop", rationale: "Busy street" });
+      return fitFactors(concept.fit);
+    };
+
+    it("reads a list and an object the same way, with all five names", () => {
+      expect(factorsOf(asList).map((factor) => factor.label)).toEqual(LABELS);
+      expect(factorsOf(asList).map((factor) => [factor.key, factor.score])).toEqual(Object.entries(scores));
+      expect(factorsOf(asList)[0].weight).toBe(20);
+      expect(factorsOf(scores).map((factor) => factor.score)).toEqual(Object.values(scores));
+    });
+
+    it("has no score instead of NaN when one is missing", () => {
+      const factors = factorsOf([{ key: "competition", score: null, weight: null }, ...asList.slice(2)]);
+      expect(factors[0]).toMatchObject({ label: "Competition Density", score: null, weight: null });
+    });
+  });
+
   it("invents nothing when the analysis has no results yet", () => {
     const empty = toWorkspace({ analysis, results: null, renderings: null });
     expect(empty.concepts).toEqual([]);

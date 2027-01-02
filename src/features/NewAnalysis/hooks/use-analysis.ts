@@ -12,7 +12,9 @@ import {
   requestRendering,
   startAnalysisRun,
 } from "@/features/Project/api/project.api";
+import { withStartedRendering } from "@/features/Project/api/rendering-status";
 import { useRenderings } from "@/features/Project/hooks/use-renderings";
+import type { RenderingsDto } from "@/features/Project/types/project.types";
 import { useCreditEstimates } from "@/hooks/use-credit-estimates";
 import { useCreditBalance } from "@/hooks/use-profile";
 import { getErrorMessage } from "@/lib/api-client";
@@ -24,14 +26,14 @@ import type {
   WizardStep,
 } from "../types/analysis.types";
 import {
+  addedConceptCards,
   assetsToForm,
   buildConceptCard,
   conceptCardsFromResults,
   conceptName,
   createEmptyForm,
   fromAnalysisDto,
-  runCostEstimate,
-  runFitScore,
+  generateConcept,
   saveDraft,
   syncAssets,
   withRendering,
@@ -183,25 +185,15 @@ export function useAnalysis() {
   const conceptMutation = useMutation({
     mutationFn: async (conceptId: string) => {
       if (!analysisId) throw new Error("Run the feasibility analysis first.");
-      const [fit, cost] = await Promise.allSettled([
-        runFitScore(analysisId, conceptId),
-        runCostEstimate(analysisId, conceptId),
-      ]);
-      if (fit.status === "rejected") throw fit.reason;
-      const fitResult = fit.value.results ?? null;
+      const { fit, cost } = await generateConcept(analysisId, conceptId);
       return buildConceptCard(
-        {
-          conceptId,
-          name: conceptName(conceptId),
-          score: fitResult?.overall_score ?? 0,
-          fit: fitResult,
-          cost: cost.status === "fulfilled" ? cost.value.results : null,
-        },
+        { conceptId, name: conceptName(conceptId), score: fit.overall_score ?? 0, fit, cost },
         form,
       );
     },
     onSuccess: (card) => {
       setExtraConcepts((prev) => [...prev.filter((c) => c.conceptId !== card.conceptId), card]);
+      queryClient.invalidateQueries({ queryKey: queryKeys.renderings(analysisId ?? "") });
       queryClient.invalidateQueries({ queryKey: queryKeys.profile });
       queryClient.invalidateQueries({ queryKey: queryKeys.creditUsageAll });
       toast.success(`${card.name} concept synthesized.`);
@@ -215,9 +207,13 @@ export function useAnalysis() {
       if (!analysisId || !photo) throw new Error("Add a main photo first.");
       return requestRendering(analysisId, conceptId, [photo]);
     },
-    onSuccess: () => {
+    onSuccess: async (started, conceptId) => {
       toast.success("Rendering started. It appears here when it is ready.");
-      return queryClient.invalidateQueries({ queryKey: queryKeys.renderings(analysisId ?? "") });
+      const queryKey = queryKeys.renderings(analysisId ?? "");
+      // A read already under way would put the old state back.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData<RenderingsDto>(queryKey, (dto) => withStartedRendering(dto, conceptId, started.runId));
+      return queryClient.invalidateQueries({ queryKey });
     },
     onError: (error) => toast.error(getErrorMessage(error, "Failed to start the rendering.")),
   });
@@ -266,13 +262,14 @@ export function useAnalysis() {
 
   const retryRun = () => runMutation.mutate();
 
-  const concepts = useMemo(
-    () =>
-      [...conceptCardsFromResults(run?.results, form), ...extraConcepts].map((card) =>
-        withRendering(card, renderingsQuery.data),
-      ),
-    [run?.results, form, renderingsQuery.data, extraConcepts],
-  );
+  const concepts = useMemo(() => {
+    const top = conceptCardsFromResults(run?.results, form);
+    const stored = addedConceptCards(renderingsQuery.data, top.map((card) => card.conceptId), form);
+    const cards = [...top, ...stored];
+    // Just generated and not in the stored list yet.
+    const fresh = extraConcepts.filter((card) => !cards.some(({ conceptId }) => conceptId === card.conceptId));
+    return [...cards, ...fresh].map((card) => withRendering(card, renderingsQuery.data));
+  }, [run?.results, form, renderingsQuery.data, extraConcepts]);
 
   return {
     step,

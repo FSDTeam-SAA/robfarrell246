@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { conceptName, generateConcept } from "@/features/NewAnalysis/api/analysis.api";
 import { useProfile } from "@/hooks/use-profile";
 import { queryKeys } from "@/lib/query-keys";
 import {
@@ -108,9 +109,9 @@ export function useProjectDetail(projectId: string, openRunId: string | null) {
   }, [isRunning, queryClient]);
 
   const refreshConcepts = () => {
-    queryClient.invalidateQueries({ queryKey: queryKeys.renderings(projectId) });
     queryClient.invalidateQueries({ queryKey: queryKeys.profile });
     queryClient.invalidateQueries({ queryKey: queryKeys.creditUsageAll });
+    return queryClient.invalidateQueries({ queryKey: queryKeys.renderings(projectId) });
   };
 
   const rerunMutation = useMutation({
@@ -121,6 +122,15 @@ export function useProjectDetail(projectId: string, openRunId: string | null) {
       queryClient.invalidateQueries({ queryKey: queryKeys.aiRunsAll });
     },
     onError: (error: Error) => toast.error(error.message || "Failed to start the analysis."),
+  });
+
+  const conceptMutation = useMutation({
+    mutationFn: (conceptId: string) => generateConcept(projectId, conceptId),
+    onSuccess: async (_, conceptId) => {
+      await refreshConcepts();
+      toast.success(`${conceptName(conceptId)} concept synthesized.`);
+    },
+    onError: (error: Error) => toast.error(error.message || "Failed to generate the concept."),
   });
 
   const costMutation = useMutation({
@@ -180,6 +190,8 @@ export function useProjectDetail(projectId: string, openRunId: string | null) {
     actions: {
       rerun: () => rerunMutation.mutate(),
       isStartingRun: rerunMutation.isPending,
+      generateConcept: (conceptId: string) => conceptMutation.mutateAsync(conceptId),
+      isGeneratingConcept: conceptMutation.isPending,
       estimateCost: (conceptId: string) => costMutation.mutate(conceptId),
       isEstimating: costMutation.isPending,
       planSpace: (conceptId: string) => planMutation.mutate(conceptId),

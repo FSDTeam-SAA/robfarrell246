@@ -10,7 +10,7 @@ import type {
   RenderingsDto,
 } from "@/features/Project/types/project.types";
 import { api } from "@/lib/api-client";
-import { formatCompetitorCount } from "@/features/Project/api/workspace.mappers";
+import { formatCompetitorCount, toConceptFit } from "@/features/Project/api/workspace.mappers";
 import { formatUsdRange, formatUsdShort } from "@/lib/format";
 import type {
   AnalysisFormData,
@@ -346,6 +346,17 @@ export function runCostEstimate(propertyAnalysisId: string, conceptId: string) {
   });
 }
 
+/** Scores and prices one more concept. The score is required; without a cost it can be estimated later. */
+export async function generateConcept(propertyAnalysisId: string, conceptId: string) {
+  const [fit, cost] = await Promise.allSettled([
+    runFitScore(propertyAnalysisId, conceptId),
+    runCostEstimate(propertyAnalysisId, conceptId),
+  ]);
+  if (fit.status === "rejected") throw fit.reason;
+  if (!fit.value.results) throw new Error("The concept could not be scored. Please try again.");
+  return { fit: fit.value.results, cost: cost.status === "fulfilled" ? (cost.value.results ?? null) : null };
+}
+
 // ─── AI results -> concept cards ───
 
 function demandLabel(score?: number) {
@@ -379,8 +390,8 @@ interface CardInputs {
 export function buildConceptCard(input: CardInputs, form: AnalysisFormData): ConceptCardData {
   const { fit, cost } = input;
   const sqft = toNumber(form.squareFootage) ?? 0;
-  const demand = fit?.subscores?.demographic_match;
-  const physical = fit?.subscores?.physical_fit;
+  const demand = fit?.subscores?.demographic_match ?? undefined;
+  const physical = fit?.subscores?.physical_fit ?? undefined;
 
   let buildOut = "Estimate in workspace";
   let netInvestment = "Estimate in workspace";
@@ -453,6 +464,35 @@ export function conceptCardsFromResults(
       },
       form,
     ),
+  );
+}
+
+/** Concepts added after the analysis, as the backend stored them; they survive a page refresh. */
+export function addedConceptCards(
+  renderings: RenderingsDto | undefined,
+  listed: string[],
+  form: AnalysisFormData,
+): ConceptCardData[] {
+  return (renderings?.concepts ?? []).flatMap(({ conceptId, name, fitScore, rationale, fit, cost }) =>
+    listed.includes(conceptId) || fitScore === null
+      ? []
+      : buildConceptCard(
+          {
+            conceptId,
+            name: name ?? conceptName(conceptId),
+            score: fitScore,
+            rationale,
+            fit: toConceptFit(fit),
+            cost: cost && {
+              low_usd: cost.lowUsd ?? undefined,
+              high_usd: cost.highUsd ?? undefined,
+              base_low_usd: cost.baseLowUsd ?? undefined,
+              base_high_usd: cost.baseHighUsd ?? undefined,
+              credits_usd: cost.creditsUsd ?? undefined,
+            },
+          },
+          form,
+        ),
   );
 }
 
